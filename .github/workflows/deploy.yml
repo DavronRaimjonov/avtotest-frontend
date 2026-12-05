@@ -14,6 +14,8 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/davronraimjonov/avtotest-frontend
+  APP_DIR: avtotest
+  SERVICE: frontend
   # Domen bo'lgach: repo Settings -> Variables -> Actions da almashtiriladi
   NEXT_PUBLIC_API_URL: ${{ vars.NEXT_PUBLIC_API_URL || 'http://5.222.33.102/api' }}
   NEXT_PUBLIC_SITE_URL: ${{ vars.NEXT_PUBLIC_SITE_URL || 'http://5.222.33.102' }}
@@ -65,33 +67,77 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-  # docker-compose.prod.yml va .env.production serverda (~/avtotest) — backend CI va qo'lda
+  # docker-compose.prod.yml va .env.production ni serverga backend CI qo'yadi. Bu servis backend'dan keyin ko'tariladi
   deploy:
     needs: image
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    # Sirlar: Settings → Environments → production (backend repo'dagi bilan bir xil qiymatlar)
+    environment: production
     permissions:
       contents: read
       packages: read
     steps:
-      - uses: appleboy/ssh-action@v1.2.0
+      # Uchinchi tomon action'lari o'rniga runner'dagi oddiy ssh/scp (landing-brand-backend'dagidek)
+      - name: SSH kalitini sozlash
+        env:
+          SSH_KEY: ${{ secrets.SERVER_SSH_KEY }}
+          HOST: ${{ secrets.SERVER_HOST }}
+          USER_NAME: ${{ secrets.SERVER_USER }}
+        run: |
+          USER_NAME=$(printf '%s' "$USER_NAME" | tr -d '[:space:]')
+          HOST=$(printf '%s' "$HOST" | tr -d '[:space:]')
+          if [ -z "$SSH_KEY" ] || [ -z "$HOST" ] || [ -z "$USER_NAME" ]; then
+            echo "::error::SERVER_SSH_KEY, SERVER_HOST yoki SERVER_USER secret bo'sh"
+            exit 1
+          fi
+          if ! printf '%s' "$USER_NAME" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$'; then
+            echo "::error::SERVER_USER noto'g'ri (faqat foydalanuvchi nomi, masalan: root)"
+            exit 1
+          fi
+          if ! printf '%s' "$HOST" | grep -Eq '^[A-Za-z0-9.:-]+$'; then
+            echo "::error::SERVER_HOST noto'g'ri: faqat IP yoki domen (5.222.33.102)"
+            exit 1
+          fi
+          if ! printf '%s\n' "$SSH_KEY" | grep -q -- '-----BEGIN .*PRIVATE KEY-----'; then
+            echo "::error::SERVER_SSH_KEY ichida maxfiy kalit yo'q (-----BEGIN ... PRIVATE KEY----- bilan boshlanishi kerak)"
+            exit 1
+          fi
+          echo "TARGET=$USER_NAME@$HOST" >> "$GITHUB_ENV"
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          ssh-keyscan -T 15 -t ed25519 -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
+          [ -s ~/.ssh/known_hosts ] || { echo "::error::Serverga ulanib bo'lmadi ($HOST:22)"; exit 1; }
+
+      - name: Ishga tushirish (backend tayyor bo'lgach)
         env:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          host: ${{ secrets.SERVER_HOST }}
-          username: ${{ secrets.SERVER_USER }}
-          key: ${{ secrets.SERVER_SSH_KEY }}
-          envs: GHCR_USER,GHCR_TOKEN
-          script: |
-            set -e
-            cd ~/avtotest
-            if [ ! -f docker-compose.prod.yml ] || [ ! -f .env.production ]; then
-              echo "~/avtotest da docker-compose.prod.yml yoki .env.production yo'q: avval backend deploy qilinsin"
-              exit 1
-            fi
-            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
-            trap 'docker logout ghcr.io' EXIT
-            compose="docker compose -f docker-compose.prod.yml --env-file .env.production"
-            $compose pull frontend
-            $compose up -d --wait --wait-timeout 120 frontend || { $compose logs --tail 80 frontend; exit 1; }
-            docker image prune -f
+        run: |
+          {
+            printf '%s\n' "$GHCR_TOKEN"
+            cat <<'SCRIPT'
+          set -euo pipefail
+          # Avval backend: u serverda healthy bo'lguncha kutiladi (ko'pi bilan 15 daqiqa)
+          for i in $(seq 1 90); do
+            status=$(docker inspect -f '{{.State.Health.Status}}' avtotest-backend 2>/dev/null || true)
+            if [ -f ~/"$APP_DIR"/docker-compose.prod.yml ] && [ "$status" = "healthy" ]; then break; fi
+            if [ "$i" = 90 ]; then echo "Backend 15 daqiqada tayyor bo'lmadi: avval avotest-backend deploy'ini tekshiring"; exit 1; fi
+            echo "Backend kutilmoqda... ($i/90)"
+            sleep 10
+          done
+          cd ~/"$APP_DIR"
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+          trap 'docker logout ghcr.io >/dev/null' EXIT
+          compose="docker compose -f docker-compose.prod.yml --env-file .env.production"
+          $compose pull "$SERVICE"
+          $compose up -d --wait --wait-timeout 120 "$SERVICE" || { $compose logs --tail 80 "$SERVICE"; exit 1; }
+          docker image prune -f
+          SCRIPT
+          } | ssh -i ~/.ssh/deploy_key -o BatchMode=yes -o ConnectTimeout=20 -o ServerAliveInterval=30 "$TARGET" \
+            "export APP_DIR='$APP_DIR' SERVICE='$SERVICE' GHCR_USER='$GHCR_USER'; read -r GHCR_TOKEN; export GHCR_TOKEN; exec bash -s"
+
+      - name: Runner'dagi kalitni o'chirish
+        if: always()
+        run: rm -f ~/.ssh/deploy_key

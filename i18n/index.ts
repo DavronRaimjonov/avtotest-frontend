@@ -46,7 +46,8 @@ i18next.use(initReactI18next).init(options(DEFAULT_LANGUAGE, {}));
 // Berilgan til tarjimalari bilan alohida instance (serverda har bir so'rovga — tillar aralashmaydi)
 export const createI18n = (lang: TestLang, messages: I18nMessages) => {
   const instance = createInstance();
-  instance.use(initReactI18next).init(options(lang, { [LOCALE_CODES[lang]]: messages }));
+  // resources formati: { til: { namespace: tarjimalar } } — brauzerdagi addResourceBundle(..., "translation") bilan bir xil
+  instance.use(initReactI18next).init(options(lang, { [LOCALE_CODES[lang]]: { translation: messages } }));
   return instance;
 };
 
