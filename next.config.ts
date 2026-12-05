@@ -17,6 +17,8 @@ const SECURITY_HEADERS = [
 ];
 
 const nextConfig: NextConfig = {
+  // Docker uchun: .next/standalone ga faqat kerakli fayllar yig'iladi
+  output: "standalone",
   // Telegram Mini App'ni lokal sinash: sayt cloudflared tunnel orqali ochiladi (faqat dev serverga ta'sir qiladi)
   allowedDevOrigins: ["*.trycloudflare.com"],
   experimental: {
