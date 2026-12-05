@@ -1,4 +1,4 @@
-// Landing API tiplari — avtotest-backend/FRONTEND-API.md bo'yicha (prefiks /api/landing)
+// Landing API tiplari — API-app.md bo'yicha (prefiks /api/landing)
 
 // ---------- Umumiy ----------
 // Test tili: o'zbek (lotin), o'zbek (kirill), rus
@@ -10,7 +10,17 @@ export type ExamMode = "practice" | "exam";
 // exam — real imtihon: har doim 20 ta tasodifiy savol, imtihon rejimida (backend majburlaydi).
 // group — jamoaviy test (faqat tarixda keladi; /landing/group-tests orqali ishlanadi)
 // review — aqlli takrorlash: vaqti kelgan xatolar (tarif smart_review)
-export type AttemptSource = "variant" | "topic" | "mistakes" | "bookmarks" | "random" | "hard" | "exam" | "review" | "group";
+export type AttemptSource =
+  | "variant"
+  | "topic"
+  | "mistakes"
+  | "bookmarks"
+  | "random"
+  | "hard"
+  | "exam"
+  | "review"
+  | "marathon"
+  | "group";
 
 export type AttemptStatus = "in_progress" | "finished";
 
@@ -79,6 +89,11 @@ export interface User {
   isBlocked: boolean;
   // Parol bormi: "Parolni o'zgartirish" yoki "Parol yaratish" (set-password)
   hasPassword: boolean;
+  // Imtihon sanasi "2027-02-15" va Telegram kunlik eslatmasi (API-app.md 2.6.4)
+  examDate: string | null;
+  reminderEnabled: boolean;
+  // 0–23, Toshkent vaqti (standart 19)
+  reminderHour: number;
   lastLoginAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -102,11 +117,20 @@ export type TelegramStatus =
   | ({ status: "confirmed" } & AuthResponse)
   | { status: "linked"; user: User };
 
+// POST /auth/telegram/webapp (Mini App): paroli bor — darhol tokenlar; paroli yo'q — "Parol yarating";
+// yangi foydalanuvchi — avval raqamini ulashadi (WebApp.requestContact), keyin status polling → password_required
+export type TelegramWebAppResponse =
+  | ({ status: "confirmed" } & AuthResponse)
+  | { status: "password_required"; token: string; expiresAt: string; isNew: boolean; firstName: string | null }
+  | { status: "phone_required"; token: string; expiresAt: string };
+
 // Telegram tasdiqlagan, parol kutilayotgan so'rov (telegram/complete uchun)
 export interface TelegramPending {
   token: string;
   isNew: boolean;
   firstName: string | null;
+  // "Parol o'ylab toping" ekranida yashirib ko'rsatiladi (+998 90 *** ** 67)
+  phone?: string | null;
 }
 
 // Kirish usullari (telegram status, login, reset-password) shu shaklda.
@@ -120,6 +144,10 @@ export interface UpdateMeBody {
   firstName?: string;
   lastName?: string;
   lang?: TestLang;
+  // null — sanani o'chirish. Xatolar: INVALID_EXAM_DATE, TELEGRAM_NOT_LINKED (reminderEnabled: true)
+  examDate?: string | null;
+  reminderEnabled?: boolean;
+  reminderHour?: number;
 }
 
 // ---------- Katalog ----------
@@ -136,9 +164,17 @@ export interface Meta {
     maxMistakes: number;
     secondsPerQuestion: number;
   };
+  // Tasodifiy test hajmlari: 20 / 50 / 100 / 200 savol (vaqt va xatolar chegarasi bilan)
+  testSizes?: TestSize[];
   langs: TestLang[];
   // Mehmon cheklovlari: birinchi N ta variant (har formatda) va shuncha savolgacha tasodifiy test
   guestLimits?: GuestLimits;
+}
+
+export interface TestSize {
+  count: number;
+  timeLimitMin: number;
+  maxMistakes: number;
 }
 
 export interface GuestLimits {
@@ -192,6 +228,14 @@ export interface Variant {
   result: VariantResult | null;
   // Mehmonda 4-variantdan boshlab true (kirish kerak), kirganda doim false
   requiresLogin?: boolean;
+  // Tugallanmagan test shu variant bo'yicha: sariq "8/20", bosilganda davom ettiriladi
+  inProgress?: VariantInProgress | null;
+}
+
+export interface VariantInProgress {
+  attemptId: string;
+  answeredCount: number;
+  startedAt: string;
 }
 
 export interface VariantList {
@@ -199,6 +243,8 @@ export interface VariantList {
   total: number;
   solved: number;
   passed: number;
+  // Tugallanmagan testlar soni ("Tugallanmagan 2")
+  inProgress?: number;
   passPercent: number;
 }
 
@@ -282,6 +328,9 @@ export interface AttemptBase {
   durationSec: number | null;
   startedAt: string;
   finishedAt: string | null;
+  // GET /attempts ro'yxatida: javob berilgan savollar ("Variant 12 — 8/20") va oxirgi javob vaqti
+  answeredCount?: number;
+  lastActivityAt?: string;
   lang: TestLang;
   // Tarifsiz foydalanuvchida true: izoh o'rniga "Tarif oling" bloki. Holatda faqat yakunlangan testda keladi
   explanationsLocked?: boolean;
@@ -304,10 +353,11 @@ export interface AnswerBody {
 }
 
 // Ikkala rejimda bir xil: natija darhol. finished — imtihon xatolar limiti bilan tugadi
-export interface AnswerResponse {
+export interface AnswerResponse extends MnemonicFields {
   saved: true;
   isCorrect: boolean;
   correctAnswerId: number;
+  // Test davomida doim null — izoh va mnemonika natija sahifasida (API-app.md §2.5)
   explanation: string | null;
   correctCount: number;
   wrongCount: number;
@@ -367,9 +417,13 @@ export interface GuestTest {
   // Imtihonda ruxsat etilgan xatolar, mashqda null. wrong > maxMistakes bo'lishi bilan test to'xtatiladi
   maxMistakes: number | null;
   questions: GuestQuestion[];
+  // 3 soat amal qiladi: savollar, variant va rejim shu tokenda. /guest/check va /guest/result ga yuboriladi.
+  // Eski (token joriy qilinishidan oldingi) sessionStorage holatida bo'lmasligi mumkin
+  guestToken?: string;
 }
 
 export interface GuestCheckBody extends AnswerBody {
+  guestToken: string;
   lang?: TestLang;
 }
 
@@ -380,12 +434,12 @@ export interface GuestCheckResponse {
 }
 
 export interface GuestResultBody {
-  // tests javobidagi tartibda
+  guestToken: string;
+  // tests javobidagi tartibda (hammasi tokendagi savollar)
   questionIds: number[];
   // Faqat javob berilganlari — javobsiz savol xato hisoblanadi
   answers: AnswerBody[];
-  mode?: ExamMode;
-  variantId?: number;
+  // mode va variantId endi yuborilmaydi — server ularni guestToken'dan oladi
   durationSec?: number;
   // Vaqt tugagani uchun yakunlanmoqda (finishReason: time_up)
   timeUp?: boolean;
@@ -440,16 +494,21 @@ export interface UserStats {
   finishedTests: number;
   exams: number;
   examsPassed: number;
-  avgPercent: number;
+  // Hali test/javob bo'lmasa backend null qaytaradi
+  avgPercent: number | null;
   variantsSolved: number;
   totalTimeSec: number;
   answered: number;
-  correctRate: number;
+  correctRate: number | null;
   uniqueQuestionsSeen: number;
   totalQuestions: number;
   mistakesCount: number;
   bookmarksCount: number;
   topics: { id: number; name: string; answered: number; correctRate: number }[];
+  // Jami to'g'ri / xato javoblar (donut) va tugatilgan testlar turi bo'yicha (kalit bo'lmasa — 0)
+  correct?: number;
+  wrong?: number;
+  bySource?: Partial<Record<AttemptSource, number>>;
 }
 
 export interface SavedQuestion extends Omit<DemoQuestion, "correctAnswerId">, MnemonicFields {
@@ -511,8 +570,12 @@ export interface BookmarkItem extends SavedQuestion {
   savedAt: string;
 }
 
+export type ReportCategory = "wrong_answer" | "image" | "translation" | "other";
+
 export interface ReportBody {
   message: string;
+  // Ixtiyoriy chip: Javob noto'g'ri / Rasm / Tarjima / Boshqa
+  category?: ReportCategory;
 }
 
 export interface ReportResponse {
@@ -627,7 +690,7 @@ export interface GroupStatusEvent {
   finishReason: GroupTestFinishReason | null;
 }
 
-// ---------- Tariflar va to'lov (FRONTEND-API.md 2.8, docs/FRONTEND-TARIFLAR.md) ----------
+// ---------- Tariflar va to'lov (API-app.md 2.8) ----------
 export type PlanFeature = "all_tests" | "final_exam" | "explanations" | "smart_review" | "videos" | "mnemonics";
 export type PaymentProvider = "click" | "payme";
 // manual — admin qo'lda bergan (naqd / karta o'tkazma / sovg'a)
@@ -697,7 +760,7 @@ export interface CreatedOrder extends Order {
   paymentUrl: string;
 }
 
-// ---------- Shpargalka (FRONTEND-API.md 2.9) ----------
+// ---------- Shpargalka (API-app.md 2.9) ----------
 // icon — lucide nomi (gauge, timer, ban, ...), color — red | blue | violet | amber | green | orange
 export interface CheatSheetCard {
   id: number;
@@ -727,6 +790,15 @@ export interface CheatSheet extends Omit<CheatSheetCard, "itemCount"> {
   next: CheatSheetRef | null;
 }
 
+// ---------- O'quv markaz (API-app.md 2.10) ----------
+// GET /me/school — markazda bo'lmasa (yoki guruh yopilgan / muddat tugagan) null
+export interface MySchool {
+  school: { id: string; name: string; city: string | null };
+  group: { id: string; name: string };
+  joinedAt: string;
+  endsAt: string;
+}
+
 // ---------- Xatolar ----------
 export type ApiErrorCode =
   | "VALIDATION_ERROR"
@@ -748,6 +820,10 @@ export type ApiErrorCode =
   | "QUESTION_NOT_IN_ATTEMPT"
   | "ANSWER_NOT_IN_QUESTION"
   | "TOO_MANY_REQUESTS"
+  // 429, params.retryAfterSec: ko'p noto'g'ri parol (login) yoki o'quv markaz kodi (15 daqiqa)
+  | "TOO_MANY_ATTEMPTS"
+  // 400: mehmon testi tokeni yo'q, eskirgan (3 soat) yoki savol shu testda yo'q — test qaytadan boshlanadi
+  | "INVALID_GUEST_TOKEN"
   | "FORBIDDEN"
   | "CONFLICT"
   | "INVALID_GROUP_CODE"
@@ -762,10 +838,17 @@ export type ApiErrorCode =
   | "TELEGRAM_AUTH_DISABLED"
   | "PASSWORD_ALREADY_SET"
   | "PHONE_NOT_REGISTERED"
+  | "INVALID_TELEGRAM_DATA"
   | "PASSWORD_NOT_SET"
   | "LAST_LOGIN_METHOD"
   | "PHONE_TAKEN"
-  | "CODE_SEND_FAILED";
+  | "CODE_SEND_FAILED"
+  | "SCHOOL_DISABLED"
+  | "INVALID_JOIN_CODE"
+  | "GROUP_CLOSED"
+  | "NO_FREE_SEATS"
+  | "STUDENT_IN_OTHER_SCHOOL"
+  | "STUDENT_ALREADY_IN_SCHOOL";
 
 export interface ApiError {
   statusCode: number;
@@ -774,4 +857,115 @@ export interface ApiError {
   error?: string;
   params?: Record<string, string | number>;
   errors?: { field: string; message: string }[];
+}
+
+// ---------- Statistika 7/14/30, qiyin savollar, kunlik reja, belgilar testi (API-app.md 2.6, 2.6.4, 2.6.5, 2.7) ----------
+// 35 — 5 haftalik faollik kalendari
+export type StatsPeriod = 7 | 14 | 30 | 35;
+
+export interface DailyStatsTotals {
+  tests: number;
+  exams: number;
+  examsPassed: number;
+  timeSec: number;
+  answered: number;
+  correct: number;
+  correctRate: number | null;
+  activeDays: number;
+}
+
+export interface DailyStatsItem {
+  date: string;
+  tests: number;
+  exams: number;
+  examsPassed: number;
+  timeSec: number;
+  answered: number;
+  correct: number;
+  // null — o'sha kuni javob yo'q ("—")
+  correctRate: number | null;
+}
+
+export interface DailyStats {
+  days: StatsPeriod;
+  from: string;
+  to: string;
+  // Ketma-ket kunlar (kamida 1 javob), davrga bog'liq emas. activeToday: false — "Bugun ham ishlang"
+  streak?: { current: number; best: number; activeToday: boolean };
+  // Davrdagi eng faol hafta kuni: 1 dushanba … 7 yakshanba, faollik bo'lmasa null
+  bestWeekday?: 1 | 2 | 3 | 4 | 5 | 6 | 7 | null;
+  totals: DailyStatsTotals;
+  // Undan oldingi shuncha kun — "+9%" uchun
+  previous: DailyStatsTotals;
+  // Eskidan yangiga, bo'sh kunlar ham 0 bilan
+  items: DailyStatsItem[];
+}
+
+// mastered — oxirgi javobi to'g'ri, wrong — oxirgi javobi xato, new — hali ishlamagan
+export type HardStatus = "mastered" | "wrong" | "new";
+
+export interface HardQuestionItem {
+  // Xatolarimdagi kabi to'g'ri javobi bilan; izoh/mnemonika tarif qoidasi bo'yicha (explanation: null — tarif kerak)
+  question: SavedQuestion;
+  // Barcha foydalanuvchilarning xato foizi ("83% xato qiladi")
+  errorRate: number;
+  status: HardStatus;
+}
+
+export interface HardQuestions {
+  // 100 tagacha; boshida kam bo'lishi mumkin (0 — "Statistika yig'ilmoqda")
+  total: number;
+  mastered: number;
+  wrong: number;
+  new: number;
+  page: number;
+  limit: number;
+  items: HardQuestionItem[];
+}
+
+export interface StudyPlan {
+  examDate: string | null;
+  // null — sana yo'q, 0 — bugun, manfiy — o'tib ketgan
+  daysLeft: number | null;
+  totalQuestions: number;
+  seenQuestions: number;
+  remainingQuestions: number;
+  // Kunlik maqsad (20..300)
+  dailyTarget: number;
+  today: { date: string; answered: number; correct: number; done: boolean };
+  dueReview: number;
+  // available: false — Telegram ulanmagan ("Telegram'ni ulang")
+  reminder: { enabled: boolean; hour: number; available: boolean };
+}
+
+// image — rasm → 4 nomdan tanlash, name — nom → 4 rasmdan tanlash, mixed — aralash
+export type SignQuizType = "image" | "name" | "mixed";
+
+export interface SignQuizItem {
+  index: number;
+  type: "image" | "name";
+  prompt: { imageUrl?: string; name?: string };
+  options: { id: number; name?: string; imageUrl?: string }[];
+  // Javobni frontend o'zi tekshiradi (hech narsa saqlanmaydi)
+  correctId: number;
+  answer: Sign;
+}
+
+export interface SignQuiz {
+  count: number;
+  type: SignQuizType;
+  items: SignQuizItem[];
+}
+
+// Marafon (GET /me/marathon): butun baza tartib bilan, bo'laklab. Keyingi bo'lak — POST /attempts {source:"marathon", count}
+export interface Marathon {
+  total: number;
+  // Joriy aylanada o'tilgan savollar ("420 / 1 353")
+  position: number;
+  percent: number;
+  // Tugatilgan aylanalar
+  laps: number;
+  answered: number;
+  correctRate: number | null;
+  inProgress: { attemptId: string; questionCount: number; answeredCount: number } | null;
 }

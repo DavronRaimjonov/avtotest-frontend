@@ -20,11 +20,20 @@ export const QUERY_KEYS = {
   signGroup: (slug: string, lang: TestLang) =>
     ["signs", "groups", slug, lang] as const,
   sign: (slug: string, lang: TestLang) => ["signs", slug, lang] as const,
+  // Har safar yangi test — kalitdagi seed bilan qayta so'raladi
+  signsQuiz: (count: number, type: string, group: string, lang: TestLang, seed: number) =>
+    ["signs", "quiz", count, type, group, lang, seed] as const,
   signSearch: (search: string, lang: TestLang) =>
     ["signs", "search", search, lang] as const,
 
   me: ["me"] as const,
+  // stats — prefiks (yangilashda barcha tillar va kunlik statistika), statsLang — umumiy statistika shu tilda
   stats: ["me", "stats"] as const,
+  statsLang: (lang: TestLang) => ["me", "stats", "summary", lang] as const,
+  dailyStats: (days: number) => ["me", "stats", "daily", days] as const,
+  hardQuestions: (lang: TestLang) => ["me", "hard-questions", lang] as const,
+  plan: ["me", "plan"] as const,
+  marathon: ["me", "marathon"] as const,
   bookmarkIds: ["me", "bookmarks", "ids"] as const,
   // Ro'yxatlar til bo'yicha alohida keshlanadi; olib tashlash/yangilashda prefiks bilan hammasi
   bookmarkLists: ["me", "bookmarks", "list"] as const,

@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
-import { createServerI18n, toLanguage } from "@/i18n";
+import { toLanguage } from "@/i18n";
+import { createServerI18n } from "@/i18n/server";
 
-// Metadata layout'da: bu segmentda faqat `lang` bor — /cheat-sheets/[slug] dagi dinamik slug o'qilmaydi,
-// shuning uchun sahifa prefetch'i bloklanmaydi
+// Umumiy metadata layout'da (faqat `lang`). /cheat-sheets/[slug] o'z sarlavhasini serverda oladi va
+// DynamicMarker bilan ataylab dinamik ekanini bildiradi (cheat-sheets/[slug]/page.tsx)
 export async function generateMetadata({ params }: LayoutProps<"/[lang]/cheat-sheets">): Promise<Metadata> {
   const { t } = createServerI18n(toLanguage((await params).lang));
   return { title: t("cheatSheets.title"), description: t("cheatSheets.subtitle") };

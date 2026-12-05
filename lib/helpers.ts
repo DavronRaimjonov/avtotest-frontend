@@ -3,7 +3,6 @@ import { clsx, type ClassValue } from "clsx";
 import { twMerge } from "tailwind-merge";
 import type { ApiError, ApiErrorCode, User } from "@/@types";
 import i18next from "@/i18n";
-import uzb from "@/i18n/locales/uzb.json";
 
 export const cn = (...inputs: ClassValue[]) => twMerge(clsx(inputs));
 
@@ -23,9 +22,6 @@ export const formatDate = (iso: string) => {
 export const percent = (part: number, total: number) =>
   total ? Math.round((part / total) * 100) : 0;
 
-// Backend xato kodlari bo'yicha matn (message faqat o'zbekcha, code esa o'zgarmaydi) — joriy tilda
-const KNOWN_CODES = new Set<string>(Object.keys(uzb.errors));
-
 export const getErrorCode = (error: unknown): ApiErrorCode | undefined => {
   if (!isAxiosError<ApiError>(error)) return undefined;
   const code = error.response?.data?.code;
@@ -34,12 +30,35 @@ export const getErrorCode = (error: unknown): ApiErrorCode | undefined => {
   return undefined;
 };
 
+// 429 javobidagi kutish vaqti: 60 soniyadan kam bo'lsa soniyada, aks holda yaxlitlangan daqiqada
+const retryWait = (value: string | number | undefined) => {
+  const sec = Math.ceil(Number(value));
+  if (!Number.isFinite(sec) || sec <= 0) return null;
+  return sec < 60 ? { unit: "seconds" as const, count: sec } : { unit: "minutes" as const, count: Math.ceil(sec / 60) };
+};
+
+// 429 bo'yicha alohida matn: `${prefix}.seconds` / `${prefix}.minutes` ({{count}}), kutish vaqti kelmasa `${prefix}.generic`
+export const rateLimitMessage = (error: unknown, prefix: string) => {
+  const params = isAxiosError<ApiError>(error) ? error.response?.data?.params : undefined;
+  const wait = retryWait(params?.retryAfterSec);
+  return wait ? i18next.t(`${prefix}.${wait.unit}`, wait) : i18next.t(`${prefix}.generic`);
+};
+
 export const getErrorMessage = (error: unknown) => {
   if (isAxiosError(error) && !error.response) return i18next.t("errors.network");
   const code = getErrorCode(error);
-  // params — matnga qo'yiladigan qiymatlar (masalan, OTP_TOO_SOON: { seconds })
+  // params — matnga qo'yiladigan qiymatlar (masalan, OTP_TOO_SOON: { seconds }).
+  // retryAfterSec (429 TOO_MANY_ATTEMPTS / TOO_MANY_REQUESTS) — matnda daqiqa yoki soniya bo'lib chiqadi
   const params = isAxiosError<ApiError>(error) ? error.response?.data?.params : undefined;
-  return i18next.t(code && KNOWN_CODES.has(code) ? `errors.${code}` : "errors.unexpected", params);
+  const wait = retryWait(params?.retryAfterSec);
+  if (code === "TOO_MANY_REQUESTS" && wait) return i18next.t(`errors.TOO_MANY_REQUESTS_WAIT.${wait.unit}`, { ...params, ...wait });
+  if (code === "TOO_MANY_ATTEMPTS") {
+    return wait ? i18next.t(`errors.TOO_MANY_ATTEMPTS.${wait.unit}`, { ...params, ...wait }) : i18next.t("errors.TOO_MANY_REQUESTS");
+  }
+  // Backend xato kodlari bo'yicha matn (message faqat o'zbekcha, code esa o'zgarmaydi) — joriy tilda.
+  // Tarjimasi yo'q kod — umumiy xabar (tarjimalar brauzerga faqat joriy til uchun yuklanadi)
+  const key = `errors.${code}`;
+  return i18next.t(code && i18next.exists(key) ? key : "errors.unexpected", params);
 };
 
 // 70000 → "70 000 so'm" (valyuta nomi joriy tilda: so'm / сўм / сум / сом)

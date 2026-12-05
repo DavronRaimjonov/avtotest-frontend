@@ -3,7 +3,8 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { CheckIcon, ClockIcon, XIcon } from "@/components/ui/icons";
+import { PageContainer, PageHeader } from "@/components/layout/page-header";
+import { ChevronLeftIcon, CheckIcon, ClockIcon, CrownIcon, HomeIcon, PlayIcon, XIcon } from "@/components/ui/icons";
 import { Link } from "@/components/ui/link";
 import { refetchAccess, useAccess } from "@/hooks/useAccess";
 import { useOrderQuery } from "@/hooks/useQuery";
@@ -13,8 +14,19 @@ import { ROUTES } from "@/lib/routes";
 import { useStartAttempt } from "@/request/mutation";
 
 // /payment/result?orderId=123 — Click / Payme to'lovdan keyin shu yerga qaytaradi ("Orqaga" ham).
-// To'lovni webhook orqali server tasdiqlaydi: "to'landi" faqat status === "paid" bo'lganda
+// To'lovni webhook orqali server tasdiqlaydi: "to'landi" faqat status === "paid" bo'lganda.
+// Holatlar: tekshirilmoqda (o'zi yangilanadi) · qabul qilindi · bekor qilindi (+ qaytarilgan, topilmadi)
 export const PaymentResult = () => {
+  const { t } = useTranslation();
+  return (
+    <PageContainer>
+      <PageHeader title={t("billingUi.resultTitle")} />
+      <ResultState />
+    </PageContainer>
+  );
+};
+
+const ResultState = () => {
   const { t } = useTranslation();
   const orderId = Number(useSearchParams().get("orderId"));
   const [startedAt] = useState(() => Date.now());
@@ -36,8 +48,10 @@ export const PaymentResult = () => {
 
   if (!orderId || isError) {
     return (
-      <Shell tone="bad" icon={<XIcon size={30} strokeWidth={2.6} />} title={t("payment.notFound")} text={t("payment.notFoundText")}>
-        <PrimaryLink href={ROUTES.pricing}>{t("paywall.cta")}</PrimaryLink>
+      <Shell tone="bad" icon={<XIcon size={24} strokeWidth={2.8} />} title={t("payment.notFound")} text={t("payment.notFoundText")}>
+        <PrimaryLink href={ROUTES.pricing} icon={<CrownIcon size={16} />}>
+          {t("paywall.cta")}
+        </PrimaryLink>
       </Shell>
     );
   }
@@ -46,55 +60,68 @@ export const PaymentResult = () => {
     return (
       <Shell
         tone="wait"
-        icon={<span className="size-8 animate-spin rounded-full border-[3px] border-navy-2/25 border-t-navy-2" />}
+        icon={<span className="size-12 animate-spin rounded-full border-4 border-white/70 border-t-navy-2" aria-hidden="true" />}
         title={t("payment.checking")}
-        text={timedOut ? t("payment.stillPending") : t("payment.checkingText")}
+        text={timedOut ? t("payment.stillPending") : t("billingUi.checkingText")}
       >
-        {timedOut && <SecondaryLink href={ROUTES.home}>{t("payment.home")}</SecondaryLink>}
+        {timedOut && (
+          <SecondaryLink href={ROUTES.home} icon={<HomeIcon size={16} />}>
+            {t("shell.home")}
+          </SecondaryLink>
+        )}
       </Shell>
     );
   }
 
   if (status === "paid") {
-    const until = access?.current?.expiresAt;
+    const until = access?.accessUntil ?? access?.current?.expiresAt;
     return (
       <Shell
         tone="ok"
-        icon={<CheckIcon size={32} strokeWidth={2.8} />}
-        title={t("payment.success")}
-        text={until ? t("payment.successText", { plan: order.planTitle, date: formatDate(until) }) : order.planTitle}
+        icon={<CheckIcon size={24} strokeWidth={3} />}
+        title={t("billingUi.paidTitle")}
+        text={until ? t("billingUi.paidText", { plan: order.planTitle, date: formatDate(until) }) : order.planTitle}
       >
         <button
           type="button"
           disabled={starting}
           onClick={() => start({ source: "exam", mode: "exam" })}
-          className="btn-hover flex h-12 items-center rounded-xl bg-accent px-6 font-extrabold text-navy disabled:opacity-70"
+          className="btn-hover flex h-11 w-full items-center justify-center gap-2 rounded-2xl bg-navy px-4 text-sm font-extrabold text-white disabled:opacity-70"
         >
-          {t("payment.startExam")}
+          <PlayIcon size={16} />
+          {starting ? t("common.starting") : t("billingUi.startExam")}
         </button>
-        <SecondaryLink href={ROUTES.home}>{t("payment.home")}</SecondaryLink>
+        <SecondaryLink href={ROUTES.home} icon={<HomeIcon size={16} />}>
+          {t("shell.home")}
+        </SecondaryLink>
       </Shell>
     );
   }
 
-  // cancelled / refunded
+  const refunded = status === "refunded";
   return (
     <Shell
-      tone={status === "refunded" ? "wait" : "bad"}
-      icon={status === "refunded" ? <ClockIcon size={30} /> : <XIcon size={30} strokeWidth={2.6} />}
-      title={t(status === "refunded" ? "payment.refunded" : "payment.failed")}
-      text={t(status === "refunded" ? "payment.refundedText" : "payment.failedText")}
+      tone={refunded ? "wait" : "bad"}
+      icon={refunded ? <ClockIcon size={24} /> : <XIcon size={24} strokeWidth={2.8} />}
+      title={refunded ? t("payment.refunded") : t("billingUi.cancelledTitle")}
+      text={refunded ? t("payment.refundedText") : t("billingUi.cancelledText")}
     >
-      <PrimaryLink href={ROUTES.pricing}>{t("payment.retry")}</PrimaryLink>
-      <SecondaryLink href={ROUTES.home}>{t("payment.home")}</SecondaryLink>
+      <PrimaryLink href={ROUTES.pricing} icon={<ChevronLeftIcon size={16} />}>
+        {t("billingUi.tryAgain")}
+      </PrimaryLink>
+      {refunded && (
+        <SecondaryLink href={ROUTES.home} icon={<HomeIcon size={16} />}>
+          {t("shell.home")}
+        </SecondaryLink>
+      )}
     </Shell>
   );
 };
 
 const TONES = {
-  ok: "bg-ok-bg text-ok-text",
-  bad: "bg-bad-bg text-bad-text",
-  wait: "bg-tint-blue text-navy-2",
+  ok: { ring: "bg-ok-bg", dot: "bg-ok text-white" },
+  bad: { ring: "bg-bad-bg", dot: "bg-bad text-white" },
+  wait: { ring: "bg-tint-blue", dot: "" },
 };
 
 type ShellProps = {
@@ -106,27 +133,36 @@ type ShellProps = {
 };
 
 const Shell = ({ tone, icon, title, text, children }: ShellProps) => (
-  <div className="mx-auto flex max-w-140 flex-col items-center gap-5 px-6 py-20 text-center">
-    <span className={cn("flex size-18 items-center justify-center rounded-full", TONES[tone])}>{icon}</span>
-    <h1 className="m-0 text-[28px] font-extrabold tracking-tight">{title}</h1>
-    <p className="m-0 text-[15px] leading-relaxed text-muted" aria-live="polite">
+  <section className="flex min-h-100 min-w-0 flex-col items-center justify-center gap-4 rounded-3xl border border-line bg-white px-4 py-10 text-center sm:px-6 lg:min-h-120">
+    <span className={cn("flex size-24 items-center lg:size-28 justify-center rounded-full", TONES[tone].ring)}>
+      <span className={cn("flex size-14 items-center justify-center rounded-full", TONES[tone].dot)}>{icon}</span>
+    </span>
+    <h2 className="m-0 text-lg leading-tight font-extrabold tracking-tight lg:text-xl">{title}</h2>
+    <p className="m-0 max-w-110 text-sm leading-relaxed text-muted" aria-live="polite">
       {text}
     </p>
-    {children && <div className="flex flex-wrap justify-center gap-3 pt-2">{children}</div>}
-  </div>
+    {children && <div className="flex w-full max-w-80 flex-col gap-2.5 pt-1">{children}</div>}
+  </section>
 );
 
-const PrimaryLink = ({ href, children }: { href: string; children: React.ReactNode }) => (
-  <Link href={href} className="btn-hover flex h-12 items-center rounded-xl bg-accent px-6 font-extrabold text-navy no-underline">
+type LinkProps = { href: string; icon?: React.ReactNode; children: React.ReactNode };
+
+const PrimaryLink = ({ href, icon, children }: LinkProps) => (
+  <Link
+    href={href}
+    className="btn-hover flex h-11 items-center justify-center gap-2 rounded-2xl bg-navy px-4 text-sm font-extrabold text-white no-underline"
+  >
+    {icon}
     {children}
   </Link>
 );
 
-const SecondaryLink = ({ href, children }: { href: string; children: React.ReactNode }) => (
+const SecondaryLink = ({ href, icon, children }: LinkProps) => (
   <Link
     href={href}
-    className="flex h-12 items-center rounded-xl border-[1.5px] border-line bg-white px-6 font-bold text-ink no-underline hover:border-navy"
+    className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-line bg-white px-4 text-sm font-extrabold text-ink no-underline hover:border-navy"
   >
+    {icon}
     {children}
   </Link>
 );

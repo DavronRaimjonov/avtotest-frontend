@@ -1,98 +1,111 @@
 "use client";
 
-import { useEffect } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { PaymentProvider, Plan } from "@/@types";
-import { CardIcon, XIcon } from "@/components/ui/icons";
+import { Modal, PlannedBadge } from "@/components/dashboard/ui";
+import { ArrowRightIcon } from "@/components/ui/icons";
+import { useAccess } from "@/hooks/useAccess";
 import { TELEGRAM_URL } from "@/lib/constants";
-import { formatDate, formatPrice } from "@/lib/helpers";
+import { cn, formatDate } from "@/lib/helpers";
 import { useCreateOrderMutation } from "@/request/mutation";
+import { priceNumber, purchaseEndsAt } from "../utils";
 
-const PROVIDER_LABELS: Record<PaymentProvider, string> = { click: "Click", payme: "Payme" };
+const PROVIDERS: Record<PaymentProvider, { label: string; color: string }> = {
+  click: { label: "Click", color: "text-[#0066FF]" },
+  payme: { label: "Payme", color: "text-[#00B4B4]" },
+};
 
 type Props = {
   plan: Plan;
+  // Faqat serverda ulangan to'lov tizimlari
   providers: PaymentProvider[];
-  // Faol tarif bo'lsa — oxirgi kirish kuni (yangi davr shundan keyin boshlanishi mumkin)
-  activeUntil: string | null;
   onClose: () => void;
 };
 
-// To'lov usulini tanlash: faqat serverda ulangan tizimlar (providers). Tanlangach POST /orders →
-// paymentUrl ga shu tabda o'tiladi; sahifa almashguncha tugmalar bloklanadi (ikki marta bosilmasin)
-export const PaymentMethodModal = ({ plan, providers, activeUntil, onClose }: Props) => {
+// To'lov usulini tanlash: tarif, muddat ("… gacha"), Click / Payme, promokod (🕓 rejada), "To'lovga o'tish".
+// POST /orders → paymentUrl ga shu tabda o'tiladi; sahifa almashguncha oyna bloklanadi (ikki marta bosilmasin)
+export const PaymentMethodModal = ({ plan, providers, onClose }: Props) => {
   const { t } = useTranslation();
+  const { access } = useAccess();
   const order = useCreateOrderMutation();
   const busy = order.isPending || order.isSuccess;
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && !busy && onClose();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, busy]);
+  const [provider, setProvider] = useState<PaymentProvider | null>(providers[0] ?? null);
+  const price = `${priceNumber(plan.priceUzs)} ${t("pricing.currency")}`;
+  // Markaz o'quvchisiga promokod qo'llanmaydi
+  const showPromo = access?.current?.planCode !== "school";
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex animate-fade-in items-end justify-center bg-navy/60 sm:items-center sm:p-4"
-      onClick={() => !busy && onClose()}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="pay-title"
-        onClick={(e) => e.stopPropagation()}
-        className="relative flex w-full max-w-105 animate-sheet-up flex-col gap-5 rounded-t-3xl bg-white p-6 pb-[max(24px,env(safe-area-inset-bottom))] text-ink shadow-float sm:animate-fade-in sm:rounded-3xl sm:p-7"
-      >
-        <button
-          type="button"
-          onClick={onClose}
-          disabled={busy}
-          aria-label={t("common.close")}
-          className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-[10px] text-muted hover:bg-bg disabled:opacity-50"
-        >
-          <XIcon size={18} />
-        </button>
-        <div className="flex flex-col gap-1 pr-10">
-          <h2 id="pay-title" className="m-0 text-[22px] font-extrabold tracking-tight">
-            {t("payment.chooseMethod")}
-          </h2>
-          <span className="text-[15px] text-slate">
-            {t("payment.summary", { plan: plan.title, price: formatPrice(plan.priceUzs), count: plan.durationDays })}
+    <Modal titleId="pay-title" title={t("payment.chooseMethod")} onClose={onClose} locked={busy}>
+      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 rounded-2xl bg-bg px-4 py-3.5">
+        <div className="flex min-w-0 flex-col gap-1">
+          <b className="text-base font-extrabold">{plan.title}</b>
+          <span className="text-[13px] text-muted">
+            {t("billingUi.daysShort", { count: plan.durationDays })} ·{" "}
+            {t("account.until", { date: formatDate(purchaseEndsAt(plan, access)) })}
           </span>
         </div>
-
-        {activeUntil && (
-          <p className="m-0 rounded-xl bg-bg px-4 py-3 text-[13px] leading-relaxed text-slate">
-            {t("payment.queueNote", { date: formatDate(activeUntil) })}
-          </p>
-        )}
-
-        <div className="grid grid-cols-2 gap-2.5">
-          {providers.map((provider) => (
-            <button
-              key={provider}
-              type="button"
-              disabled={busy}
-              onClick={() => order.mutate({ planId: plan.id, provider })}
-              className="btn-hover flex h-14 items-center justify-center gap-2 rounded-xl border-[1.5px] border-line bg-white text-[17px] font-extrabold text-ink hover:border-navy-2 disabled:cursor-wait disabled:opacity-60"
-            >
-              {busy && order.variables?.provider === provider ? t("payment.redirecting") : PROVIDER_LABELS[provider]}
-            </button>
-          ))}
-        </div>
-
-        <p className="m-0 flex items-start gap-2 text-[13px] leading-relaxed text-muted">
-          <CardIcon size={18} className="mt-px flex-none text-navy-2" />
-          <span>
-            {t("payment.cashNote")}{" "}
-            {TELEGRAM_URL !== "#" && (
-              <a href={TELEGRAM_URL} target="_blank" rel="noreferrer" className="font-bold text-navy-2">
-                Telegram
-              </a>
-            )}
-          </span>
-        </p>
+        <b className="text-lg font-extrabold whitespace-nowrap">{price}</b>
       </div>
-    </div>
+
+      {access?.current && <p className="m-0 -mt-1 text-xs leading-relaxed text-muted">{t("billingUi.queueInfo")}</p>}
+
+      <div role="radiogroup" aria-label={t("payment.chooseMethod")} className="grid grid-cols-2 gap-3">
+        {providers.map((p) => (
+          <button
+            key={p}
+            type="button"
+            role="radio"
+            aria-checked={provider === p}
+            disabled={busy}
+            onClick={() => setProvider(p)}
+            className={cn(
+              "flex h-15 items-center justify-center rounded-2xl bg-white text-xl font-extrabold tracking-tight disabled:cursor-wait",
+              PROVIDERS[p].color,
+              provider === p ? "border-2 border-navy" : "border border-line hover:border-pale",
+            )}
+          >
+            {PROVIDERS[p].label}
+          </button>
+        ))}
+      </div>
+
+      {showPromo && (
+        <div className="flex items-center gap-3">
+          <label htmlFor="promo" className="sr-only">
+            {t("billingUi.promo")}
+          </label>
+          <input
+            id="promo"
+            disabled
+            placeholder={t("billingUi.promo")}
+            className="h-11 min-w-0 flex-1 rounded-2xl border border-dashed border-pale bg-white px-4 text-sm placeholder:text-subtle disabled:cursor-not-allowed"
+          />
+          <PlannedBadge />
+        </div>
+      )}
+
+      <button
+        type="button"
+        disabled={busy || !provider}
+        onClick={() => provider && order.mutate({ planId: plan.id, provider })}
+        className="btn-hover flex h-12 items-center justify-center gap-2 rounded-2xl bg-navy px-4 text-center text-sm font-extrabold text-white disabled:cursor-wait disabled:opacity-70"
+      >
+        <ArrowRightIcon size={16} className="flex-none" />
+        {busy ? t("payment.redirecting") : t("billingUi.goPay", { price })}
+      </button>
+
+      <p className="m-0 text-center text-xs leading-relaxed text-muted">
+        {t("billingUi.returnNote")}{" "}
+        {TELEGRAM_URL && (
+          <>
+            · {t("payment.cashNote")}{" "}
+            <a href={TELEGRAM_URL} target="_blank" rel="noreferrer" className="font-bold text-navy-2">
+              Telegram
+            </a>
+          </>
+        )}
+      </p>
+    </Modal>
   );
 };

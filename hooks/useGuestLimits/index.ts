@@ -7,16 +7,40 @@ import { getQueryClient } from "@/lib/query-client";
 import { QUERY_KEYS } from "@/lib/query-keys";
 import type { Meta } from "@/@types";
 import { useAuthStore } from "@/store/auth.store";
+import type { LoginReason } from "@/store/login-required.store";
 
 const DEFAULT_LIMITS: GuestLimits = { freeVariants: GUEST_FREE_VARIANTS, maxTestSize: GUEST_MAX_TEST_SIZE };
 
-// Mehmon cheklovlari (FRONTEND-API.md 2.3): faqat 1–3-variant va 20 savolgacha tasodifiy test.
-// Qolgani — mavzu, qiyin savollar, real imtihon, 50/100/200, 4-variantdan keyingilar — kirish bilan.
+// Mehmon cheklovlari (API-app.md 2.3): faqat 1–3-variant va 20 savolgacha tasodifiy test.
+// Qolgani — mavzu, qiyin savollar, marafon, real imtihon, 50/100/200/500, 4-variantdan keyingilar — kirish bilan.
 // requiresLogin — variant kartasidagi backend belgisi (GET /variants)
 export const guestNeedsLogin = (body: StartAttemptBody, limits: GuestLimits, requiresLogin?: boolean) => {
-  if (LOGIN_ONLY_SOURCES.includes(body.source)) return true;
+  // Marafon faqat /attempts orqali (mehmon rejimida yo'q)
+  if (LOGIN_ONLY_SOURCES.includes(body.source) || body.source === "marathon") return true;
   if (body.source === "variant") return !!requiresLogin;
   return (body.count ?? GUEST_MAX_TEST_SIZE) > limits.maxTestSize;
+};
+
+// "Kirish kerak" oynasidagi sabab (matn shunga qarab)
+export const guestLoginReason = (body: StartAttemptBody): LoginReason => {
+  switch (body.source) {
+    case "variant":
+      return "variant";
+    case "exam":
+      return "exam";
+    case "topic":
+      return "topic";
+    case "hard":
+      return "hard";
+    case "mistakes":
+      return "mistakes";
+    case "bookmarks":
+      return "saved";
+    case "random":
+      return "test_size";
+    default:
+      return "source";
+  }
 };
 
 // Komponentdan tashqarida (testni boshlashda): /meta keshdagisi yoki standart qiymat

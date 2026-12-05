@@ -25,7 +25,7 @@ export const startAttempt = (body: StartAttemptBody) =>
 export const getAttempt = (id: string, lang?: TestLang) =>
   request.get<Attempt>(`/landing/attempts/${id}`, { params: { lang } }).then((r) => withDeadline(r.data));
 
-// Mashqda darhol isCorrect + correctAnswerId + explanation, imtihonda faqat { saved: true }
+// Ikkala rejimda darhol isCorrect + correctAnswerId va hisoblagichlar; explanation test davomida null (natija sahifasida)
 export const answerAttempt = (id: string, body: AnswerBody) =>
   request.post<AnswerResponse>(`/landing/attempts/${id}/answers`, body).then((r) => r.data);
 

@@ -6,7 +6,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
-import type { PageParams, Paginated, VariantSize } from "@/@types";
+import type { PageParams, Paginated, SignQuizType, StatsPeriod, VariantSize } from "@/@types";
 import { currentLang, toLanguage } from "@/i18n";
 import {
   GROUP_LOBBY_POLL_MS,
@@ -18,6 +18,7 @@ import { QUERY_KEYS } from "@/lib/query-keys";
 import { getAttempt, getAttemptResult, getAttempts } from "@/request/attempt";
 import { getOrder, getOrders, getPlans } from "@/request/billing";
 import { getCheatSheet, getCheatSheets } from "@/request/cheat-sheets";
+import { getDailyStats, getHardQuestions, getMarathon, getSignsQuiz, getStudyPlan } from "@/request/study";
 import { getGroupTest, getGroupTests } from "@/request/group-test";
 import {
   getDemoQuestion,
@@ -200,12 +201,15 @@ export const useMeQuery = () =>
     enabled: useHasSession(),
   });
 
-export const useStatsQuery = () =>
-  useQuery({
-    queryKey: QUERY_KEYS.stats,
-    queryFn: () => getStats(),
+// Mavzu nomlari joriy tilda — til kalitda (almashganda qayta so'raladi)
+export const useStatsQuery = () => {
+  const lang = useCurrentLang();
+  return useQuery({
+    queryKey: QUERY_KEYS.statsLang(lang),
+    queryFn: () => getStats(lang),
     enabled: useHasSession(),
   });
+};
 
 // Aqlli takrorlash kartasi (profil, xatolarim)
 export const useReviewQuery = () =>
@@ -324,3 +328,50 @@ export const useOrdersQuery = (page = 1) => {
     placeholderData: keepPreviousData,
   });
 };
+
+// ---------- Statistika 7/14/30, qiyin savollar, kunlik reja, belgilar testi ----------
+export const useDailyStatsQuery = (days: StatsPeriod) =>
+  useQuery({
+    queryKey: QUERY_KEYS.dailyStats(days),
+    queryFn: () => getDailyStats(days),
+    enabled: useHasSession(),
+    placeholderData: keepPreviousData,
+  });
+
+export const useHardQuestionsQuery = () => {
+  const lang = useCurrentLang();
+  return useQuery({
+    queryKey: QUERY_KEYS.hardQuestions(lang),
+    queryFn: () => getHardQuestions(lang),
+    enabled: useHasSession(),
+  });
+};
+
+export const useStudyPlanQuery = () =>
+  useQuery({
+    queryKey: QUERY_KEYS.plan,
+    queryFn: getStudyPlan,
+    enabled: useHasSession(),
+  });
+
+// seed — "Qaytadan" bosilganda yangi test; keshlanmaydi (har ochilishda yangi savollar)
+export const useSignsQuizQuery = (
+  params: { count: number; type: SignQuizType; group: string; seed: number },
+  enabled = true,
+) => {
+  const lang = useCurrentLang();
+  return useQuery({
+    queryKey: QUERY_KEYS.signsQuiz(params.count, params.type, params.group, lang, params.seed),
+    queryFn: () => getSignsQuiz({ ...params, lang }),
+    enabled,
+    staleTime: Infinity,
+    gcTime: 0,
+  });
+};
+
+export const useMarathonQuery = () =>
+  useQuery({
+    queryKey: QUERY_KEYS.marathon,
+    queryFn: getMarathon,
+    enabled: useHasSession(),
+  });

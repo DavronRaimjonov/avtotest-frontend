@@ -1,28 +1,35 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { QRCodeSVG } from "qrcode.react";
+import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { TelegramStart } from "@/@types";
-import { TelegramIcon } from "@/components/ui/icons";
+import { RetryIcon, TelegramIcon } from "@/components/ui/icons";
 import { notify, notifyApiError } from "@/generics/notification";
 import { currentLang } from "@/i18n";
-import { formatTime, getErrorCode } from "@/lib/helpers";
+import { cn, formatTime, getErrorCode } from "@/lib/helpers";
 import { QUERY_KEYS } from "@/lib/query-keys";
 import { telegramStart, telegramStatus } from "@/request/auth";
 import { completeAuth } from "@/request/mutation";
 import { linkTelegram } from "@/request/user";
 import { useAuthStore } from "@/store/auth.store";
+import { telegramBtn } from "../styles";
 
 const POLL_MS = 2000;
+
+// QR kutubxonasi faqat kompyuterda, Telegram bosqichida kerak — alohida chunk. Yuklanguncha shu o'lchamdagi joy
+const QRCodeSVG = dynamic(() => import("qrcode.react").then((m) => m.QRCodeSVG), {
+  ssr: false,
+  loading: () => <span aria-hidden="true" className="block size-44 animate-pulse rounded-xl bg-soft" />,
+});
 
 type Phase = "loading" | "pending" | "rejected" | "expired";
 
 // Telefon/planshet: botni darhol ochamiz; kompyuterda QR kod (telefon kamerasi bilan)
 const isTouch = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
-// Telegram orqali kirish (purpose="login") yoki profilga ulash ("link"). FRONTEND-API.md: Telegram orqali kirish.
+// Telegram orqali kirish (purpose="login") yoki profilga ulash ("link"). API-app.md 2.1.
 // start → ekranda 2 xonali raqam + bot havolasi / QR → har 2 soniyada status →
 // confirmed (tokenlar) / password_required ("Parol yarating" → telegram/complete) / linked
 export const TelegramView = ({ purpose }: { purpose: "login" | "link" }) => {
@@ -77,7 +84,9 @@ export const TelegramView = ({ purpose }: { purpose: "login" | "link" }) => {
           case "password_required":
             // Yangi ro'yxatdan o'tgan (yoki parolsiz akkaunt): token parol yaratilgandan keyin beriladi
             stopped = true;
-            useAuthStore.getState().askTelegramPassword({ token: req.token, isNew: res.isNew, firstName: res.firstName });
+            useAuthStore
+              .getState()
+              .askTelegramPassword({ token: req.token, isNew: res.isNew, firstName: res.firstName, phone: res.phone });
             return;
           case "confirmed":
             stopped = true;
@@ -115,28 +124,25 @@ export const TelegramView = ({ purpose }: { purpose: "login" | "link" }) => {
     };
   }, [phase, req, queryClient, t]);
 
-  if (phase === "rejected" || phase === "expired") {
-    return (
-      <div className="flex flex-col items-center gap-4 py-2 text-center">
-        <p className="m-0 text-[15px] leading-relaxed text-slate">
-          {t(phase === "rejected" ? "auth.telegram.rejected" : "auth.telegram.expired")}
-        </p>
-        <button
-          type="button"
-          onClick={start}
-          className="btn-hover h-12 w-full rounded-xl bg-[#229ED9] font-extrabold text-white"
-        >
-          {t("auth.telegram.retry")}
-        </button>
-      </div>
-    );
-  }
+  // Teskari sanoq har soniyada yangilansin (so'rov — har 2 soniyada)
+  useEffect(() => {
+    if (phase !== "pending") return;
+    const id = window.setInterval(() => setNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, [phase]);
+
+  // Kutish qatori yoki yakuniy holat (muddati tugadi / rad etildi) — dizayndagidek kod ostida
+  const failed = phase === "rejected" || phase === "expired";
 
   if (!req) {
     return (
-      <div className="flex flex-col items-center gap-3 py-4">
-        <span className="h-20 w-28 animate-pulse rounded-2xl bg-soft" />
-        <span className="h-4 w-48 animate-pulse rounded bg-soft" />
+      <div className="flex flex-col gap-5" role="status" aria-busy="true">
+        <span className="sr-only">{t("states.loading")}</span>
+        <div className="flex gap-6">
+          <span className="size-36 animate-pulse rounded-3xl bg-soft lg:size-52" />
+          <span className="size-36 animate-pulse rounded-3xl bg-soft max-sm:hidden lg:size-52" />
+        </div>
+        <span className="h-14 animate-pulse rounded-2xl bg-soft lg:h-16" />
       </div>
     );
   }
@@ -144,36 +150,57 @@ export const TelegramView = ({ purpose }: { purpose: "login" | "link" }) => {
   const left = Math.max(0, (new Date(req.expiresAt).getTime() - now) / 1000);
 
   return (
-    <div className="flex flex-col items-center gap-4 text-center">
-      <p className="m-0 text-[15px] leading-relaxed text-slate">{t("auth.telegram.pickCode")}</p>
-      <b className="rounded-2xl bg-bg px-8 py-3 text-[56px] leading-none font-extrabold tracking-wider text-navy tabular-nums">
-        {String(req.code).padStart(2, "0")}
-      </b>
-
-      {/* Kompyuterda QR (telefon kamerasi bilan), mobilda faqat tugma */}
-      {!touch && (
-        <div className="flex flex-col items-center gap-2">
-          <span className="rounded-2xl border border-line bg-white p-3">
-            <QRCodeSVG value={req.botUrl} size={168} marginSize={0} />
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-6">
+        <b
+          aria-label={t("loginUi.codeLabel", { code: req.code })}
+          className={cn(
+            "flex size-36 items-center justify-center rounded-3xl bg-navy text-5xl leading-none font-extrabold tracking-wider text-accent tabular-nums lg:size-52 lg:text-6xl",
+            failed && "opacity-40",
+          )}
+        >
+          {String(req.code).padStart(2, "0")}
+        </b>
+        {/* Kompyuterda QR (telefon kamerasi bilan), mobilda bot darhol ochiladi */}
+        {!touch && (
+          <span className={cn("rounded-3xl bg-white p-3", failed && "opacity-40")}>
+            <QRCodeSVG value={req.botUrl} size={176} marginSize={0} fgColor="#0e1a3a" title={t("auth.telegram.scanQr")} />
           </span>
-          <span className="text-[13px] text-muted">{t("auth.telegram.scanQr")}</span>
+        )}
+      </div>
+
+      <p className="m-0 text-sm leading-relaxed text-muted lg:text-[15px]">{t("loginUi.qrHint")}</p>
+
+      {failed ? (
+        <div role="alert" className="flex flex-col gap-3">
+          <p
+            className={cn(
+              "m-0 rounded-2xl px-4 py-3 text-[15px] font-semibold",
+              phase === "expired" ? "bg-warn-bg text-warn-text" : "bg-bad-bg text-bad-text",
+            )}
+          >
+            {phase === "expired" ? t("loginUi.expired") : t("loginUi.rejected")}
+          </p>
+          <button type="button" onClick={start} className={telegramBtn}>
+            <RetryIcon size={20} />
+            {t("loginUi.retry")}
+          </button>
         </div>
+      ) : (
+        <>
+          <a href={req.botUrl} target="_blank" rel="noopener noreferrer" className={telegramBtn}>
+            <TelegramIcon size={22} />
+            {t("auth.telegram.openApp")}
+          </a>
+          <div role="status" className="flex items-center gap-3 rounded-2xl bg-white px-5 py-4 text-[15px] font-semibold text-ink">
+            <span className="size-6 flex-none animate-spin rounded-full border-[3px] border-line border-t-[#229ED9]" aria-hidden="true" />
+            <span className="flex-1">{t("loginUi.waiting")}</span>
+            <span className="font-bold text-muted tabular-nums" aria-label={t("loginUi.timeLeft")}>
+              {formatTime(left)}
+            </span>
+          </div>
+        </>
       )}
-
-      <a
-        href={req.botUrl}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="btn-hover flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#229ED9] font-extrabold text-white"
-      >
-        <TelegramIcon size={20} />
-        {t("auth.telegram.openApp")}
-      </a>
-
-      <span className="flex items-center gap-2 text-[13px] font-semibold text-muted">
-        <span className="size-2 animate-pulse rounded-full bg-[#229ED9]" />
-        {t("auth.telegram.waiting")} · {formatTime(left)}
-      </span>
     </div>
   );
 };

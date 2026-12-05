@@ -1,11 +1,13 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
+import { KeyIcon } from "@/components/ui/icons";
 import { FormField } from "@/components/ui/form-field";
 import { PasswordInput } from "@/components/ui/password-input";
 import { useAppForm } from "@/hooks/useAppForm";
 import { useChangePasswordMutation } from "@/request/mutation";
 import { changePasswordSchema } from "@/schema/auth/auth.schema";
+import { authInput } from "../styles";
 import { SubmitButton } from "../submit-button";
 
 export const ChangePasswordForm = () => {
@@ -17,7 +19,7 @@ export const ChangePasswordForm = () => {
   const { mutate, isPending } = useChangePasswordMutation();
 
   return (
-    <form onSubmit={handleSubmit((data) => mutate(data))} className="flex flex-col gap-4" noValidate>
+    <form onSubmit={handleSubmit((data) => mutate(data))} className="flex flex-col gap-5" noValidate>
       <FormField label={t("auth.currentPassword")} htmlFor="cp-current" error={errors.currentPassword}>
         <PasswordInput
           id="cp-current"
@@ -26,6 +28,7 @@ export const ChangePasswordForm = () => {
           value={values.currentPassword}
           onChange={(e) => setField("currentPassword", e.target.value)}
           invalid={!!errors.currentPassword}
+          className={authInput}
         />
       </FormField>
       <FormField label={t("auth.newPassword")} htmlFor="cp-new" error={errors.newPassword} hint={t("auth.passwordHint")}>
@@ -35,9 +38,10 @@ export const ChangePasswordForm = () => {
           value={values.newPassword}
           onChange={(e) => setField("newPassword", e.target.value)}
           invalid={!!errors.newPassword}
+          className={authInput}
         />
       </FormField>
-      <SubmitButton pending={isPending} pendingText={t("common.sending")}>
+      <SubmitButton pending={isPending} pendingText={t("common.sending")} icon={<KeyIcon size={20} />}>
         {t("auth.submitChange")}
       </SubmitButton>
     </form>

@@ -1,11 +1,11 @@
 import { Suspense } from "react";
-import { LessonView } from "@/components/lessons/lesson-view";
+import { Lessons } from "@/components/lessons";
 
-// Ma'lumot brauzerda olinadi (useParams — Suspense ichida). Metadata — lessons/layout.tsx da
+// /lessons/<mavzu> — darslik shu bob tanlangan holda (useParams — Suspense ichida). Metadata — lessons/layout.tsx da
 export default function LessonPage() {
   return (
     <Suspense>
-      <LessonView />
+      <Lessons />
     </Suspense>
   );
 }

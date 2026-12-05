@@ -3,6 +3,9 @@ import type { AttemptSource, ExamMode, PlanFeature, TestLang, VariantSize } from
 // Backend manzili /api prefiksi bilan, masalan: http://localhost:4002/api
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4002/api";
 
+// Saytning ommaviy manzili (canonical, hreflang, sitemap, robots), masalan: https://uzprava.uz
+export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "");
+
 // Jamoaviy test socket.io manzili — API manzilining origin qismi (http://localhost:4002), namespace /group-tests
 export const SOCKET_URL = (() => {
   try {
@@ -12,6 +15,9 @@ export const SOCKET_URL = (() => {
     return "";
   }
 })();
+
+// API so'rovlari uchun timeout (ms): osilib qolgan ulanish cheksiz kutilmasin
+export const REQUEST_TIMEOUT_MS = 20_000;
 
 export const ACCESS_TOKEN_KEY = "access_token";
 export const REFRESH_TOKEN_KEY = "refresh_token";
@@ -25,9 +31,6 @@ export const REFRESH_TOKEN_DAYS = 30;
 export const LANGUAGES: TestLang[] = ["uzb", "uzc", "ru", "kk"];
 export const DEFAULT_LANGUAGE: TestLang = "uzb";
 
-// Tugallanmagan testni davom ettirish uchun (localStorage)
-export const LAST_ATTEMPT_KEY = "last_attempt_id";
-
 // Backend /meta kelguncha ko'rsatiladigan rasmiy imtihon shartlari
 export const EXAM_QUESTION_COUNT = 20;
 export const EXAM_DURATION_MIN = 25;
@@ -37,7 +40,10 @@ export const PASS_PERCENT = 90;
 export const FINISH_DELAY_MS = 1800;
 
 // Katta testlar (aralash savollar, imtihon rejimi)
-export const BIG_TEST_COUNTS = [50, 100, 200] as const;
+export const BIG_TEST_COUNTS = [50, 100, 200, 500] as const;
+
+// Shu hajmdan boshlab tasodifiy testda "mashq rejimi tavsiya etiladi" maslahati (500 talik — 600 daqiqa)
+export const PRACTICE_HINT_COUNT = 500;
 
 // Backend bitta testga ko'pi bilan shuncha savol beradi
 export const MAX_TEST_COUNT = 200;
@@ -94,7 +100,8 @@ export const GROUP_TIME_UP_REFETCH_MS = 6_000;
 export const REPORT_MIN = 3;
 export const REPORT_MAX = 1000;
 
-export const TELEGRAM_URL = "#";
+// Qo'llab-quvvatlash Telegram havolasi (to'lov sahifasi). Bo'sh bo'lsa havola ko'rsatilmaydi
+export const TELEGRAM_URL = process.env.NEXT_PUBLIC_TELEGRAM_URL?.trim() ?? "";
 
 // Jamoaviy test backendda hozircha o'chiq (FEATURE_GROUP_TESTS): havolalar yashiriladi, sahifalar 404.
 // Avtomaktablar uchun qaytarilganda .env'da NEXT_PUBLIC_FEATURE_GROUP_TESTS=true

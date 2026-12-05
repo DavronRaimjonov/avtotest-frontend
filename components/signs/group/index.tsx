@@ -2,49 +2,52 @@
 
 import { useParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { ChevronLeftIcon } from "@/components/ui/icons";
-import { Link } from "@/components/ui/link";
+import { PageContainer } from "@/components/layout/page-header";
+import { QueryError, Skeleton } from "@/components/ui/states";
 import { useSignGroupQuery } from "@/hooks/useQuery";
 import { ROUTES } from "@/lib/routes";
-import { SignCard, SignCardSkeleton } from "../sign-card";
+import { Breadcrumbs } from "../breadcrumbs";
+import { SIGN_GRID, SignCard, SignCardSkeleton } from "../sign-card";
+import { SignsTestCta } from "../test-cta";
 
-// Kategoriya ichidagi barcha belgilar
+// /signs/<kategoriya> — yo'l (breadcrumbs), kategoriya nomi va tavsifi, uning barcha belgilari
 export const SignGroupView = () => {
   const { t } = useTranslation();
   const { group } = useParams<{ group: string }>();
-  const { data, isPending, isError } = useSignGroupQuery(group);
+  const { data, isPending, isError, error, refetch } = useSignGroupQuery(group);
 
   return (
-    <div className="mx-auto flex max-w-300 flex-col gap-6 px-6 pt-10 pb-20">
-      <Link
-        href={ROUTES.signs}
-        className="flex items-center gap-1.5 self-start text-sm font-bold text-navy-2 no-underline"
-      >
-        <ChevronLeftIcon size={16} />
-        {t("signs.allGroups")}
-      </Link>
+    <PageContainer>
+      <Breadcrumbs items={[{ label: t("signs.title"), href: ROUTES.signs }, { label: data?.name ?? "…" }]} />
+
       {isError ? (
-        <p className="m-0 font-semibold text-bad-text">{t("signs.notFound")}</p>
+        <QueryError error={error} onRetry={() => refetch()} notFoundTitle={t("signs.notFound")} />
       ) : (
         <>
-          <div className="flex max-w-180 flex-col gap-2">
+          <header className="flex max-w-180 min-w-0 flex-col gap-1.5">
             {isPending ? (
-              <span className="h-10 w-72 animate-pulse rounded-lg bg-soft" />
+              <>
+                <Skeleton className="h-10 w-72" />
+                <Skeleton className="h-5 w-96 max-w-full" />
+              </>
             ) : (
               <>
-                <h1 className="m-0 text-[32px] font-extrabold tracking-tight">{data.name}</h1>
-                <p className="m-0 text-[15px] leading-relaxed text-muted">{data.description}</p>
-                <span className="text-sm font-bold text-navy-2">{t("signs.count", { count: data.signCount })}</span>
+                <h1 className="m-0 text-xl leading-tight font-extrabold tracking-tight wrap-break-word lg:text-2xl">{data.name}</h1>
+                <p className="m-0 text-sm leading-relaxed text-muted">
+                  {t("signs.count", { count: data.signCount })}
+                  {data.description && <> · {data.description}</>}
+                </p>
               </>
             )}
-          </div>
-          <div className="grid grid-cols-[repeat(auto-fill,minmax(180px,1fr))] gap-4">
+          </header>
+          <div className={SIGN_GRID}>
             {isPending
-              ? Array.from({ length: 12 }, (_, i) => <SignCardSkeleton key={i} />)
+              ? Array.from({ length: 8 }, (_, i) => <SignCardSkeleton key={i} />)
               : data.signs.map((s) => <SignCard key={s.id} sign={s} group={group} />)}
           </div>
+          <SignsTestCta wide group={group} />
         </>
       )}
-    </div>
+    </PageContainer>
   );
 };

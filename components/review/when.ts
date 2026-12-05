@@ -9,3 +9,7 @@ export const reviewWhen = (iso: string, t: TFunction) => {
   if (days === 1) return t("review.dueTomorrow", { time: formatClock(iso) });
   return t("review.dueInDays", { count: days });
 };
+
+// Xatolarim qatori (11): vaqti kelgan bo'lsa — "Bugun", aks holda reviewWhen
+export const reviewWhenShort = (iso: string, t: TFunction) =>
+  new Date(iso).getTime() <= Date.now() ? t("mistakesPage.dueNowShort") : reviewWhen(iso, t);

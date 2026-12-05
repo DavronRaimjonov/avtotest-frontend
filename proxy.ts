@@ -17,7 +17,10 @@ export function proxy(request: NextRequest) {
   const hasSession =
     request.cookies.has(ACCESS_TOKEN_KEY) || request.cookies.has(REFRESH_TOKEN_KEY);
   if (!hasSession && isProtectedPath(pathname)) {
-    return NextResponse.redirect(new URL(localePath(lang, ROUTES.variants), request.url));
+    // Kirish sahifasiga, kirgach shu sahifaga qaytadi
+    const url = new URL(localePath(lang, ROUTES.login), request.url);
+    url.searchParams.set("next", pathname + search);
+    return NextResponse.redirect(url);
   }
 
   if (lang === DEFAULT_LANGUAGE) {

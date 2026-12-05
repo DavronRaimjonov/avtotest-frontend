@@ -1,27 +1,19 @@
-import { Advantages } from "@/components/sections/home/advantages";
-import { Categories } from "@/components/sections/home/categories";
-import { ExamRules } from "@/components/sections/home/exam-rules";
-import { Faq } from "@/components/sections/home/faq";
-import { Hero } from "@/components/sections/home/hero";
-import { HowItWorks } from "@/components/sections/home/how-it-works";
-import { LicenseSteps } from "@/components/sections/home/license-steps";
-import { Modes } from "@/components/sections/home/modes";
-import { TelegramCta } from "@/components/sections/home/telegram-cta";
-import { Topics } from "@/components/sections/home/topics";
+import type { Metadata } from "next";
+import { Dashboard } from "@/components/dashboard";
+import { toLanguage } from "@/i18n";
+import { createServerI18n } from "@/i18n/server";
+import { ROUTES } from "@/lib/routes";
+import { pageAlternates } from "@/lib/seo";
 
+// Sarlavha — root layout'dagi standart (meta.title); bu yerda izoh va o'z canonical/hreflang manzillari
+export async function generateMetadata({ params }: PageProps<"/[lang]">): Promise<Metadata> {
+  const lang = toLanguage((await params).lang);
+  const { t } = createServerI18n(lang);
+  return { description: t("meta.description"), alternates: pageAlternates(lang, ROUTES.home) };
+}
+
+// Bosh panel (app.*): kirgan o'quvchiga tayyorlik, takrorlash, davom ettirish, natijalar; mehmonga — test boshlash
+// va kirish taklifi. Ma'lumotlar brauzerda token bilan olinadi (components/dashboard)
 export default function HomePage() {
-  return (
-    <>
-      <Hero />
-      <Modes />
-      <HowItWorks />
-      <ExamRules />
-      <Topics />
-      <Categories />
-      <LicenseSteps />
-      <Advantages />
-      <Faq />
-      <TelegramCta />
-    </>
-  );
+  return <Dashboard />;
 }

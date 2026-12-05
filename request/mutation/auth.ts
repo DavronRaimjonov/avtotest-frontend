@@ -6,6 +6,7 @@ import { notify, notifyApiError } from "@/generics/notification";
 import { useRouter } from "@/hooks/useRouter";
 import i18next, { currentLang } from "@/i18n";
 import { getErrorCode, toPhone } from "@/lib/helpers";
+import { resetSessionCache } from "@/lib/query-client";
 import { QUERY_KEYS } from "@/lib/query-keys";
 import { isProtectedPath, ROUTES } from "@/lib/routes";
 import { useAuthStore } from "@/store/auth.store";
@@ -17,16 +18,25 @@ const RESEND_SEC = 60;
 
 // Har qanday kirish usuli (telegram, telefon + parol, reset-password) bir xil yakunlanadi:
 // tokenlar saqlanadi, oyna yopiladi, kirishdan oldin so'ralgan amal (afterLogin) bajariladi
-export const completeAuth = (queryClient: QueryClient, { access_token, refresh_token, user, isNew }: AuthResponse) => {
+// silent — Mini App har ochilganda jim kiradi ("Xush kelibsiz" har safar chiqmasin)
+export const completeAuth = (
+  queryClient: QueryClient,
+  { access_token, refresh_token, user, isNew }: AuthResponse,
+  silent = false,
+) => {
   saveAuthTokens({ access_token, refresh_token });
+  // Oldingi (mehmon yoki boshqa foydalanuvchi) keshi tozalanadi — tokenlar saqlangandan keyin, katalog yangi token bilan so'raladi
+  resetSessionCache(queryClient);
   queryClient.setQueryData(QUERY_KEYS.me, user);
   // Yangi akkaunt — "Ro'yxatdan o'tdingiz", qaytgan — "Xush kelibsiz" (ism bo'lmasa umumiy matn)
   const name = user.firstName?.trim();
-  notify(
-    name
-      ? i18next.t(isNew ? "auth.registered" : "auth.welcomeBack", { name })
-      : i18next.t(isNew ? "auth.registeredNoName" : "auth.loggedIn"),
-  );
+  if (!silent) {
+    notify(
+      name
+        ? i18next.t(isNew ? "auth.registered" : "auth.welcomeBack", { name })
+        : i18next.t(isNew ? "auth.registeredNoName" : "auth.loggedIn"),
+    );
+  }
   // Saytda tanlangan til profilga yoziladi — keyingi testlar shu tilda
   const lang = currentLang();
   if (user.lang !== lang) {
@@ -65,7 +75,13 @@ export const useTelegramCompleteMutation = () => {
     onSuccess: (res) => completeAuth(queryClient, res),
     onError: (error) => {
       notifyApiError(error);
-      if (getErrorCode(error) === "NOT_FOUND") useAuthStore.setState({ view: "telegram", telegramPending: null });
+      if (getErrorCode(error) !== "NOT_FOUND") return;
+      // So'rov eskirgan: Mini App'da initData bilan qaytadan, saytda — Telegram bosqichi qaytadan
+      const { miniAppAuth } = useAuthStore.getState();
+      if (miniAppAuth) {
+        useAuthStore.setState({ loginOpen: false, telegramPending: null });
+        miniAppAuth();
+      } else useAuthStore.setState({ view: "telegram", telegramPending: null });
     },
   });
 };
@@ -134,9 +150,7 @@ export const useLogoutMutation = () => {
     onSettled: () => {
       clearAuthTokens();
       notify(i18next.t("auth.loggedOut"), "info");
-      queryClient.removeQueries({ queryKey: QUERY_KEYS.me });
-      queryClient.removeQueries({ queryKey: ["attempts"] });
-      queryClient.removeQueries({ queryKey: ["orders"] });
+      resetSessionCache(queryClient);
       if (isProtectedPath(window.location.pathname)) router.replace(ROUTES.home);
     },
   });

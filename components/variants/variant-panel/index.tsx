@@ -2,120 +2,116 @@
 
 import { useTranslation } from "react-i18next";
 import type { Variant } from "@/@types";
-import { LockIcon, PlayIcon } from "@/components/ui/icons";
-import {
-  EXAM_DURATION_MIN,
-  EXAM_MODES,
-  EXAM_QUESTION_COUNT,
-  PASS_PERCENT,
-  TEST_LANGS,
-} from "@/lib/constants";
-import { useLang } from "@/hooks/useLang";
+import { ClockIcon, LockIcon, PlayIcon } from "@/components/ui/icons";
+import { TargetIcon } from "@/components/tests-hub/icons";
+import { Link } from "@/components/ui/link";
+import { focusRing, Segmented } from "@/components/tests-hub/parts";
+import { EXAM_MODES, PASS_PERCENT } from "@/lib/constants";
 import { cn } from "@/lib/helpers";
+import { ROUTES } from "@/lib/routes";
 import { useStartAttempt } from "@/request/mutation";
 import { useExamStore } from "@/store/exam.store";
+import { maxMistakesOf, type Unfinished } from "../utils";
 
-// Chap panel: til, tanlangan variant, rejim va "Testni boshlash".
-// Test tili = ilova tili (header'dagi bilan bir xil). Mehmon faqat 1–3-variantni boshlay oladi (/guest/tests),
-// qolganida (requiresLogin) kirish oynasi ochiladi va kirgach test o'zi boshlanadi
-export const VariantPanel = ({ variant, passPercent = PASS_PERCENT }: { variant?: Variant; passPercent?: number }) => {
+type Props = {
+  variant?: Variant;
+  // shu variant bo'yicha tugallanmagan test (bo'lsa — "Davom ettirish")
+  unfinished?: Unfinished;
+  passPercent?: number;
+};
+
+const btn = cn(
+  "btn-hover flex h-12 flex-none items-center justify-center gap-2 rounded-2xl bg-navy px-6 text-sm font-extrabold whitespace-nowrap text-white no-underline disabled:opacity-60",
+  focusRing,
+);
+
+// Pastki panel (dizayn 03): tanlangan variant, Mashq / Imtihon rejimi va "Boshlash".
+// Mehmonga yopiq variantda (requiresLogin) "Kirish kerak" oynasi, kirgach test o'zi boshlanadi (useStartAttempt)
+export const VariantPanel = ({ variant, unfinished, passPercent = PASS_PERCENT }: Props) => {
   const { t } = useTranslation();
-  const { lang, setLang } = useLang();
   const { mode, setMode } = useExamStore();
   const { start, isPending } = useStartAttempt();
-  const result = variant?.result;
-  const minutes = variant ? Math.round(variant.timeLimitSec / 60) : EXAM_DURATION_MIN;
+
+  const count = variant?.questionCount ?? 20;
+  const minutes = variant ? Math.round(variant.timeLimitSec / 60) : 25;
+  const answered = unfinished?.answeredCount ?? null;
+  const status = !variant
+    ? null
+    : variant.requiresLogin
+      ? t("variantsPage.stateLabel.locked")
+      : unfinished
+        ? answered != null
+          ? t("variantsPage.panel.unfinished", { answered, count })
+          : t("variantsPage.stateLabel.unfinished")
+        : variant.result
+          ? t("variantsPage.panel.lastResult", { percent: variant.result.lastPercent })
+          : t("variantsPage.stateLabel.new");
 
   return (
-    <aside className="flex w-full flex-col gap-5 lg:sticky lg:top-24 lg:w-95 lg:flex-none">
-      <div className="flex flex-col gap-5 rounded-3xl border border-line bg-white p-6">
-        <div className="flex flex-col gap-2.5">
-          <span className="text-[13px] font-bold text-muted">{t("variants.testLang")}</span>
-          <div className="grid grid-cols-2 gap-1.5 rounded-xl bg-bg p-1 sm:grid-cols-4">
-            {TEST_LANGS.map((l) => (
-              <button
-                key={l.value}
-                type="button"
-                aria-pressed={lang === l.value}
-                onClick={() => setLang(l.value)}
-                className={cn(
-                  "h-10 rounded-[9px] border-0 text-[13px] font-bold",
-                  lang === l.value ? "bg-navy text-white" : "bg-transparent text-slate",
-                )}
-              >
-                {l.label}
-              </button>
-            ))}
-          </div>
+    <section
+      aria-label={t("variantsPage.panel.label")}
+      className="sticky bottom-[calc(4.5rem+env(safe-area-inset-bottom))] z-10 flex flex-col gap-3 rounded-3xl border border-line bg-white p-4 shadow-card sm:p-5 lg:bottom-6 lg:gap-4 xl:flex-row xl:items-center xl:gap-6"
+    >
+      <div className="flex min-w-0 flex-1 items-center gap-3 sm:gap-4">
+        <span className="flex size-12 flex-none items-center justify-center rounded-2xl bg-navy text-xl font-extrabold text-accent lg:size-16 lg:text-2xl">
+          {variant?.number ?? "—"}
+        </span>
+        <div className="flex min-w-0 flex-col gap-1">
+          <b className="text-base leading-tight text-ink lg:text-lg">
+            {variant ? t("variantsPage.variant", { number: variant.number }) : t("variantsPage.panel.choose")}
+          </b>
+          {variant && (
+            <span className="text-[13px] leading-snug text-muted lg:text-sm">
+              {t("variantsPage.panel.meta", {
+                status,
+                count,
+                minutes,
+                mistakes: maxMistakesOf(count, passPercent),
+              })}
+            </span>
+          )}
         </div>
+      </div>
 
-        <div className="flex flex-col items-center gap-1 rounded-[20px] bg-navy px-6 py-7 text-white">
-          <span className="text-[13px] font-bold tracking-[0.06em] text-pale">{t("variants.selected")}</span>
-          <span className="text-7xl leading-none font-extrabold text-accent">{variant?.number ?? "—"}</span>
-          <span className="text-sm text-pale">
-            {result ? t("variants.lastResult", { percent: result.lastPercent }) : t("variants.notSolved")}
-          </span>
-        </div>
-
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { v: variant?.questionCount ?? EXAM_QUESTION_COUNT, l: t("variants.questions") },
-            { v: minutes, l: t("variants.minutes") },
-            { v: `${passPercent}%`, l: t("variants.passMark"), ok: true },
-          ].map((s) => (
-            <div key={s.l} className="flex flex-col items-center gap-0.5 rounded-[14px] border border-line px-2 py-3.5">
-              <b className={cn("text-[22px]", s.ok && "text-ok-text")}>{s.v}</b>
-              <span className="text-xs text-muted">{s.l}</span>
-            </div>
-          ))}
-        </div>
-
-        <div className="flex flex-col gap-2.5">
-          <span className="text-[13px] font-bold text-muted">{t("variants.mode")}</span>
-          {EXAM_MODES.map((m) => {
-            const on = mode === m;
-            return (
-              <button
-                key={m}
-                type="button"
-                aria-pressed={on}
-                onClick={() => setMode(m)}
-                className={cn(
-                  "flex min-h-16 items-center gap-3 rounded-[14px] border-[1.5px] px-3.5 py-3 text-ink",
-                  on ? "border-navy bg-bg" : "border-line bg-white",
-                )}
-              >
-                <span
-                  className={cn(
-                    "box-border size-5 flex-none rounded-full",
-                    on ? "border-[6px] border-navy" : "border-2 border-[#B6BFD1]",
-                  )}
-                />
-                <span className="flex flex-col gap-0.5 text-left">
-                  <b className="text-[15px]">{t(`mode.${m}.title`)}</b>
-                  <span className="text-[13px] font-medium text-muted">{t(`mode.${m}.desc`)}</span>
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <button
-          type="button"
-          disabled={!variant || isPending}
-          onClick={() =>
-            variant &&
-            start({ source: "variant", variantId: variant.id, mode, lang }, { requiresLogin: variant.requiresLogin })
-          }
-          className="btn-hover flex h-14 items-center justify-center gap-2.5 rounded-[14px] bg-accent text-base font-extrabold text-navy disabled:opacity-60"
-        >
-          {variant?.requiresLogin ? <LockIcon size={18} strokeWidth={2.4} /> : <PlayIcon />}
-          {isPending ? t("common.starting") : variant?.requiresLogin ? t("guestLimits.loginToStart") : t("common.start")}
-        </button>
-        {variant?.requiresLogin && (
-          <p className="-mt-2 m-0 text-center text-[13px] leading-snug text-muted">{t("guestLimits.variant")}</p>
+      <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center">
+        {!unfinished && (
+          <Segmented
+            label={t("testsHub.mode")}
+            value={mode}
+            onChange={setMode}
+            className="sm:flex-1 xl:flex-none"
+            itemClassName="min-h-10 px-3 sm:px-4"
+            options={EXAM_MODES.map((m) => ({
+              value: m,
+              label: (
+                <>
+                  {m === "practice" ? <TargetIcon size={16} /> : <ClockIcon size={16} />}
+                  <span className="sm:hidden">{t(`testsHub.modes.${m}`)}</span>
+                  <span className="max-sm:hidden">{t(`mode.${m}.title`)}</span>
+                </>
+              ),
+            }))}
+          />
+        )}
+        {unfinished ? (
+          <Link href={ROUTES.test(unfinished.attemptId)} className={btn}>
+            <PlayIcon size={16} />
+            {t("variantsPage.panel.continue")}
+          </Link>
+        ) : (
+          <button
+            type="button"
+            disabled={!variant || isPending}
+            onClick={() =>
+              variant && start({ source: "variant", variantId: variant.id, mode }, { requiresLogin: variant.requiresLogin })
+            }
+            className={btn}
+          >
+            {variant?.requiresLogin ? <LockIcon size={16} strokeWidth={2.4} /> : <PlayIcon size={16} />}
+            {isPending ? t("common.starting") : t("testsHub.start")}
+          </button>
         )}
       </div>
-    </aside>
+    </section>
   );
 };

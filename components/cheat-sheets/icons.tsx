@@ -91,7 +91,7 @@ export const CheatSheetIcon = ({ name, ...props }: Props & { name: string }) => 
 export const CHEAT_SHEET_TONES: Record<string, string> = {
   red: "bg-tint-red text-bad-text",
   blue: "bg-tint-blue text-navy-2",
-  violet: "bg-[#EEE8FD] text-[#6D3FD8]",
+  violet: "bg-violet-100 text-violet-700",
   amber: "bg-tint-yellow text-tint-yellow-fg",
   green: "bg-tint-green text-ok-text",
   orange: "bg-warn-bg text-warn-text",

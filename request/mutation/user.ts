@@ -4,6 +4,7 @@ import { type InfiniteData, type QueryClient, type QueryKey, useMutation, useQue
 import type { Paginated, ReportBody, UpdateMeBody, User } from "@/@types";
 import { notify, notifyApiError } from "@/generics/notification";
 import i18next from "@/i18n";
+import { getErrorCode } from "@/lib/helpers";
 import { QUERY_KEYS } from "@/lib/query-keys";
 import { addBookmark, deleteMistake, reportQuestion, removeBookmark, unlinkTelegram, updateMe } from "../user";
 
@@ -141,5 +142,43 @@ export const useUnlinkTelegramMutation = () => {
       notify(i18next.t("profile.telegram.unlinked"), "info");
     },
     onError: notifyApiError,
+  });
+};
+
+type SettingsBody = Pick<UpdateMeBody, "examDate" | "reminderEnabled" | "reminderHour">;
+
+// Profil: imtihon sanasi va Telegram eslatmasi (API-app.md 2.6.4). Qiymat darhol ko'rinadi, xato bo'lsa qaytariladi;
+// javobdagi foydalanuvchi keshga yoziladi, kunlik reja (bosh panel) qayta so'raladi.
+// Xatolar: INVALID_EXAM_DATE, TELEGRAM_NOT_LINKED — toast (matni errors.* da)
+export const useUpdateSettingsMutation = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationKey: ["me", "settings"],
+    mutationFn: (body: SettingsBody) => updateMe(body),
+    onMutate: async (body) => {
+      await queryClient.cancelQueries({ queryKey: QUERY_KEYS.me, exact: true });
+      const prev = queryClient.getQueryData<User>(QUERY_KEYS.me);
+      if (prev) queryClient.setQueryData<User>(QUERY_KEYS.me, { ...prev, ...body });
+      return { prev };
+    },
+    onSuccess: (me, body) => {
+      queryClient.setQueryData(QUERY_KEYS.me, me);
+      const key =
+        "examDate" in body
+          ? body.examDate ? "plan.dateSaved" : "plan.dateCleared"
+          : "reminderEnabled" in body
+            ? body.reminderEnabled ? "profile.reminderOn" : "profile.reminderOff"
+            : "profile.saved";
+      notify(i18next.t(key));
+    },
+    onError: (error, _body, ctx) => {
+      if (ctx?.prev) queryClient.setQueryData(QUERY_KEYS.me, ctx.prev);
+      // Telegram boshqa joyda uzilgan — profil "Telegram'ni ulang" holatiga o'tadi
+      if ((getErrorCode(error) as string | undefined) === "TELEGRAM_NOT_LINKED") {
+        queryClient.setQueryData<User>(QUERY_KEYS.me, (me) => (me ? { ...me, hasTelegram: false, reminderEnabled: false } : me));
+      }
+      notifyApiError(error);
+    },
+    onSettled: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.plan }),
   });
 };

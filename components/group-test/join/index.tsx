@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import type { GroupTestListItem } from "@/@types";
-import { ChevronRightIcon, UsersIcon } from "@/components/ui/icons";
+import { CheckIcon, ChevronRightIcon, LoginIcon, RetryIcon, UsersIcon } from "@/components/ui/icons";
 import { FormField } from "@/components/ui/form-field";
 import { Link } from "@/components/ui/link";
 import { TextInput } from "@/components/ui/text-input";
@@ -25,7 +25,7 @@ export const GroupJoin = () => {
   return (
     <div className="mx-auto flex max-w-260 flex-col gap-7 px-4 pt-10 pb-20 sm:px-6">
       <div className="flex flex-col gap-1.5">
-        <h1 className="m-0 text-[28px] font-extrabold tracking-tight sm:text-[32px]">{t("groupTest.title")}</h1>
+        <h1 className="m-0 text-2xl font-extrabold tracking-tight sm:text-[26px]">{t("groupTest.title")}</h1>
         <p className="m-0 text-[15px] text-muted">{t("groupTest.join.subtitle")}</p>
       </div>
 
@@ -44,8 +44,9 @@ export const GroupJoin = () => {
           <button
             type="button"
             onClick={() => openLogin()}
-            className="btn-hover mt-2 h-12 rounded-xl bg-navy px-6 font-bold text-white"
+            className="btn-hover mt-2 flex h-12 items-center justify-center gap-2 rounded-xl bg-navy px-6 font-bold text-white"
           >
+            <LoginIcon size={18} />
             {t("common.login")}
           </button>
         </div>
@@ -88,8 +89,9 @@ const JoinForm = () => {
       <button
         type="submit"
         disabled={join.isPending || join.isSuccess}
-        className="btn-hover h-12 rounded-xl bg-accent px-6 font-extrabold text-navy disabled:opacity-60"
+        className="btn-hover flex h-12 items-center justify-center gap-2 rounded-xl bg-navy px-6 font-extrabold text-white disabled:opacity-60"
       >
+        <CheckIcon size={18} />
         {join.isPending || join.isSuccess ? t("groupTest.join.joining") : t("groupTest.join.submit")}
       </button>
     </form>
@@ -120,8 +122,9 @@ const MyGroupTests = () => {
           <button
             type="button"
             onClick={() => refetch()}
-            className="h-10 rounded-[10px] border-[1.5px] border-line bg-white px-4 text-sm font-bold text-navy"
+            className="flex h-10 items-center justify-center gap-2 rounded-[10px] border-[1.5px] border-line bg-white px-4 text-sm font-bold text-navy"
           >
+            <RetryIcon size={16} />
             {t("common.retry")}
           </button>
         </div>

@@ -2,7 +2,7 @@
 
 import { useTranslation } from "react-i18next";
 import type { GroupTestState } from "@/@types";
-import { UsersIcon } from "@/components/ui/icons";
+import { LogoutIcon, UsersIcon } from "@/components/ui/icons";
 import { useLeaveGroupTestMutation } from "@/request/mutation";
 import { ConnectionBadge, GroupShell } from "../shell";
 
@@ -25,7 +25,7 @@ export const GroupLobby = ({ state, connected }: { state: GroupTestState; connec
       >
         <WaitingAnimation />
         <div className="flex flex-col gap-2">
-          <h1 id="lobby-title" className="m-0 text-2xl font-extrabold tracking-tight sm:text-[32px]">
+          <h1 id="lobby-title" className="m-0 text-2xl font-extrabold tracking-tight sm:text-[26px]">
             {t("groupTest.lobby.title")}
           </h1>
           <p className="m-0 max-w-md leading-relaxed text-muted">{t("groupTest.lobby.text")}</p>
@@ -46,8 +46,9 @@ export const GroupLobby = ({ state, connected }: { state: GroupTestState; connec
           type="button"
           onClick={() => leave.mutate()}
           disabled={leave.isPending}
-          className="h-12 rounded-xl border-[1.5px] border-line bg-white px-6 font-bold text-bad-text hover:border-bad disabled:opacity-60"
+          className="flex h-12 items-center justify-center gap-2 rounded-xl border-[1.5px] border-line bg-white px-6 font-bold text-bad-text hover:border-bad disabled:opacity-60"
         >
+          <LogoutIcon size={18} />
           {leave.isPending ? t("groupTest.lobby.leaving") : t("groupTest.lobby.leave")}
         </button>
       </section>

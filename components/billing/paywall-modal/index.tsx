@@ -1,17 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
 import { useTranslation } from "react-i18next";
-import { CrownIcon, LockIcon, XIcon } from "@/components/ui/icons";
+import type { Plan, PlanFeature } from "@/@types";
+import { Modal } from "@/components/dashboard/ui";
+import { ArrowRightIcon, LockIcon, LoginIcon, XIcon } from "@/components/ui/icons";
+import { useAccess } from "@/hooks/useAccess";
 import { usePlansQuery } from "@/hooks/useQuery";
 import { useRouter } from "@/hooks/useRouter";
-import { formatPrice } from "@/lib/helpers";
+import { cn } from "@/lib/helpers";
 import { ROUTES } from "@/lib/routes";
 import { useAuthStore } from "@/store/auth.store";
 import { usePaywallStore } from "@/store/paywall.store";
+import { byPrice, priceNumber } from "../utils";
 
-// "Bu bo'lim tarif bilan ochiladi": PREMIUM_REQUIRED kelganda yoki qulflangan elementni bosganda.
-// Matn feature'ga qarab, pastida shu imkoniyat qaysi tariflarda borligi (nomi va narxi, "Tez kunda" bo'lsa shunday)
+// "Real imtihon tarif bilan ochiladi": PREMIUM_REQUIRED kelganda yoki qulflangan elementni bosganda.
+// Matn feature'ga qarab, pastida shu imkoniyat qaysi tariflarda borligi (arzonidan: "… dan ochiladi", keyingilari "+ farqi")
 export const PaywallModal = () => {
   const open = usePaywallStore((s) => s.open);
   if (!open) return null;
@@ -25,17 +28,12 @@ const PaywallDialog = () => {
   const close = usePaywallStore((s) => s.closePaywall);
   const hasSession = useAuthStore((s) => s.hasSession);
   const openLogin = useAuthStore((s) => s.openLogin);
-  const { data: plans } = usePlansQuery();
-  // Shu imkoniyatni ochadigan tariflar, arzonidan boshlab (masalan, aqlli takrorlash — Pro va Max)
-  const included = (plans?.items ?? [])
-    .filter((p) => !feature || p.features.includes(feature))
-    .sort((a, b) => a.priceUzs - b.priceUzs);
-
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && close();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [close]);
+  const { access } = useAccess();
+  const { data: plans, isPending } = usePlansQuery();
+  const included = byPrice((plans?.items ?? []).filter((p) => !feature || p.features.includes(feature)));
+  const known: PlanFeature | null = feature && feature !== "all_tests" ? feature : null;
+  // Markaz o'quvchisi: video va mnemonika markaz orqali ochilmaydi — "Videodarslar Max tarifida"
+  const schoolMax = access?.current?.planCode === "school" && (feature === "videos" || feature === "mnemonics");
 
   const toPricing = () => {
     close();
@@ -44,61 +42,79 @@ const PaywallDialog = () => {
     else openLogin(() => router.push(ROUTES.pricing));
   };
 
-  const text = feature && feature !== "all_tests" ? t(`paywall.${feature}`) : t("paywall.text");
-
   return (
-    <div className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-navy/60 p-4" onClick={close}>
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="paywall-title"
-        onClick={(e) => e.stopPropagation()}
-        className="relative flex w-full max-w-100 flex-col items-center gap-4 rounded-3xl bg-white p-7 text-center text-ink shadow-float"
-      >
+    <Modal titleId="paywall-title" onClose={close} className="sm:max-w-128">
+      <span className="flex size-13 items-center justify-center rounded-2xl bg-navy text-accent">
+        <LockIcon size={22} />
+      </span>
+      <div className="flex flex-col gap-2">
+        <h2 id="paywall-title" className="m-0 text-lg leading-tight font-extrabold tracking-tight sm:text-xl">
+          {known ? t("billingUi.paywallTitle", { name: t(`billingUi.featureName.${known}`) }) : t("paywall.title")}
+        </h2>
+        <p className="m-0 text-sm leading-relaxed text-muted">
+          {schoolMax ? t(`billingUi.schoolMax.${feature}`) : known ? t(`billingUi.featureDesc.${known}`) : t("paywall.text")}
+        </p>
+      </div>
+
+      {isPending ? (
+        <span className="h-30 animate-pulse rounded-2xl bg-soft" />
+      ) : (
+        included.length > 0 && (
+          <ul className="m-0 flex list-none flex-col gap-2.5 p-0">
+            {included.map((p, i) => (
+              <PlanRow key={p.id} plan={p} prev={included[i - 1]} />
+            ))}
+          </ul>
+        )
+      )}
+
+      <div className="grid gap-2.5 min-[360px]:grid-cols-2">
         <button
           type="button"
           onClick={close}
-          aria-label={t("common.close")}
-          className="absolute top-4 right-4 flex size-9 items-center justify-center rounded-[10px] text-muted hover:bg-bg"
+          className="flex h-11 items-center justify-center gap-2 rounded-2xl border border-line bg-white px-3 text-sm font-extrabold text-ink hover:border-navy"
         >
-          <XIcon size={18} />
+          <XIcon size={16} />
+          {t("common.close")}
         </button>
-        <span className="flex size-14 items-center justify-center rounded-2xl bg-tint-yellow text-tint-yellow-fg">
-          <LockIcon size={26} />
-        </span>
-        <h2 id="paywall-title" className="m-0 text-[22px] font-extrabold tracking-tight">
-          {t("paywall.title")}
-        </h2>
-        <p className="m-0 text-[15px] leading-relaxed text-slate">{text}</p>
-        {included.length > 0 && (
-          <div className="flex w-full flex-col gap-2 rounded-2xl bg-bg p-3 text-left">
-            <span className="px-1 text-xs font-bold tracking-wide text-muted uppercase">{t("paywall.availableIn")}</span>
-            {included.map((p) => (
-              <div key={p.id} className="flex items-center gap-2.5 rounded-xl bg-white px-3 py-2.5">
-                <CrownIcon size={16} className="flex-none text-tint-yellow-fg" />
-                <b className="flex-1 text-[15px]">{p.title}</b>
-                {p.comingSoon ? (
-                  <span className="rounded-full bg-soft px-2.5 py-0.5 text-xs font-bold text-muted">{t("pricing.comingSoon")}</span>
-                ) : (
-                  <span className="text-sm font-extrabold text-navy-2">{formatPrice(p.priceUzs)}</span>
-                )}
-              </div>
-            ))}
-          </div>
-        )}
-        <div className="flex w-full flex-col gap-2 pt-1">
-          <button
-            type="button"
-            onClick={toPricing}
-            className="btn-hover h-12 rounded-xl bg-accent font-extrabold text-navy"
-          >
-            {hasSession ? t("paywall.cta") : t("paywall.loginCta")}
-          </button>
-          <button type="button" onClick={close} className="h-11 rounded-xl text-sm font-bold text-muted hover:bg-bg">
-            {t("common.close")}
-          </button>
-        </div>
+        <button
+          type="button"
+          onClick={toPricing}
+          className="btn-hover flex h-11 items-center justify-center gap-2 rounded-2xl bg-navy px-3 text-sm font-extrabold text-white"
+        >
+          {hasSession ? <ArrowRightIcon size={16} /> : <LoginIcon size={16} />}
+          {hasSession ? t("paywall.cta") : t("billingUi.loginShort")}
+        </button>
       </div>
-    </div>
+    </Modal>
+  );
+};
+
+// "Standart — dan ochiladi — 45 000 so'm · 14 kun" / "Pro — + aqlli takrorlash — 65 000 so'm · 30 kun"
+const PlanRow = ({ plan, prev }: { plan: Plan; prev?: Plan }) => {
+  const { t } = useTranslation();
+  const extra = prev
+    ? plan.features
+        .filter((f) => !prev.features.includes(f))
+        .map((f) => t(`pricing.feature.${f}`).toLocaleLowerCase())
+        .join(", ")
+    : null;
+
+  return (
+    <li
+      className={cn(
+        "flex flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-4 py-3",
+        plan.isPopular ? "border-[1.5px] border-navy" : "border border-line",
+        plan.comingSoon && "opacity-60",
+      )}
+    >
+      <b className="text-base font-extrabold">{plan.title}</b>
+      <span className="ml-auto text-[13px] text-muted">{prev ? (extra ? `+ ${extra}` : "") : t("billingUi.opensFrom")}</span>
+      <b className="text-sm font-extrabold max-sm:w-full">
+        {plan.comingSoon
+          ? t("pricing.comingSoon")
+          : `${priceNumber(plan.priceUzs)} ${t("pricing.currency")} · ${t("billingUi.daysShort", { count: plan.durationDays })}`}
+      </b>
+    </li>
   );
 };

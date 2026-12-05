@@ -5,6 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { Attempt, GroupTestState, GroupTestStatus } from "@/@types";
 import { ActiveTest } from "@/components/test";
+import { PlayIcon, RetryIcon } from "@/components/ui/icons";
 import { useGroupTestSocket } from "@/hooks/useGroupTestSocket";
 import { useGroupTestQuery } from "@/hooks/useQuery";
 import { GROUP_TIME_UP_REFETCH_MS } from "@/lib/constants";
@@ -67,8 +68,9 @@ const GroupTest = ({ id }: { id: string }) => {
             setStopped(null);
             refetch();
           }}
-          className="h-12 rounded-xl bg-navy px-6 font-bold text-white"
+          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-navy px-6 font-bold text-white"
         >
+          <PlayIcon size={16} />
           {t("groupTest.continueHere")}
         </button>
       </GroupMessage>
@@ -83,7 +85,12 @@ const GroupTest = ({ id }: { id: string }) => {
   if (!state) {
     return (
       <GroupMessage title={t("groupTest.openError")} text={getErrorMessage(error)}>
-        <button type="button" onClick={() => refetch()} className="h-12 rounded-xl bg-navy px-6 font-bold text-white">
+        <button
+          type="button"
+          onClick={() => refetch()}
+          className="flex h-12 items-center justify-center gap-2 rounded-xl bg-navy px-6 font-bold text-white"
+        >
+          <RetryIcon size={18} />
           {t("common.retry")}
         </button>
       </GroupMessage>
@@ -178,6 +185,7 @@ const GroupActiveTest = ({ state, onView, onTimeUp }: ActiveProps) => {
       onAnswer={answer.mutate}
       onFinish={onFinish}
       finishing={finish.isPending}
+      finishError={finish.isError}
     />
   );
 };

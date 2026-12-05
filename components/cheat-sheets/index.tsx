@@ -1,56 +1,64 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { ChevronRightIcon } from "@/components/ui/icons";
+import { PageContainer, PageHeader } from "@/components/layout/page-header";
 import { Link } from "@/components/ui/link";
+import { EmptyState, QueryError, Skeleton } from "@/components/ui/states";
 import { useCheatSheetsQuery } from "@/hooks/useQuery";
 import { cn } from "@/lib/helpers";
 import { ROUTES } from "@/lib/routes";
 import { CheatSheetIcon, toneOf } from "./icons";
 
-// /cheat-sheets — kartochkalar: rangli ikonka, nomi, tavsifi, raqamlar soni. Login va tarif shart emas
+// /cheat-sheets — kartochkalar: rangli ikonka, nomi, tavsifi va ma'lumotlar soni. Login va tarif shart emas
 export const CheatSheets = () => {
   const { t } = useTranslation();
-  const { data, isPending, isError, refetch } = useCheatSheetsQuery();
+  const { data, isPending, isError, error, refetch } = useCheatSheetsQuery();
 
   return (
-    <div className="mx-auto flex max-w-300 flex-col gap-7 px-4 pt-8 pb-16 sm:px-6 lg:pt-10">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="m-0 text-[32px] font-extrabold tracking-tight">{t("cheatSheets.title")}</h1>
-        <p className="m-0 text-[15px] text-muted">{t("cheatSheets.subtitle")}</p>
-      </div>
+    <PageContainer>
+      <PageHeader title={t("cheatSheets.title")} subtitle={t("cheatSheets.subtitle")} />
 
       {isError ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="m-0 text-muted">{t("cheatSheets.loadError")}</p>
-          <button type="button" onClick={() => refetch()} className="h-11 rounded-xl bg-navy px-5 text-sm font-bold text-white">
-            {t("common.retry")}
-          </button>
-        </div>
+        <QueryError error={error} onRetry={() => refetch()} />
+      ) : !isPending && data.length === 0 ? (
+        <EmptyState icon="📄" title={t("cheatPage.emptyTitle")} />
       ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(min(320px,100%),1fr))] gap-4">
+        <ul className="m-0 grid list-none gap-3 p-0 sm:grid-cols-2 sm:gap-4 xl:grid-cols-3">
           {isPending
-            ? Array.from({ length: 9 }, (_, i) => <span key={i} className="h-28 animate-pulse rounded-[20px] bg-soft" />)
-            : data.map((card, i) => (
-                <Link
-                  key={card.id}
-                  href={ROUTES.cheatSheet(card.slug)}
-                  className="lift flex animate-up items-center gap-4 rounded-[20px] border border-line bg-white p-5 text-ink no-underline"
-                  style={{ animationDelay: `${i * 0.04}s` }}
-                >
-                  <span className={cn("ico flex size-12 flex-none items-center justify-center rounded-[14px]", toneOf(card.color))}>
-                    <CheatSheetIcon name={card.icon} />
-                  </span>
-                  <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-                    <b className="text-base leading-snug">{card.title}</b>
-                    <span className="text-[13px] leading-snug text-muted">{card.subtitle}</span>
-                    <span className="pt-1 text-xs font-bold text-navy-2">{t("cheatSheets.count", { count: card.itemCount })}</span>
-                  </span>
-                  <ChevronRightIcon size={18} className="flex-none text-subtle" />
-                </Link>
+            ? Array.from({ length: 9 }, (_, i) => (
+                <li key={i}>
+                  <Skeleton className="h-24 rounded-3xl lg:h-28" />
+                </li>
+              ))
+            : data.map((card) => (
+                <li key={card.id}>
+                  <Link
+                    href={ROUTES.cheatSheet(card.slug)}
+                    className="lift flex h-full min-w-0 items-center gap-3.5 rounded-3xl border border-line bg-white p-4 text-ink no-underline lg:p-5"
+                  >
+                    <span
+                      className={cn(
+                        "ico flex size-12 flex-none items-center justify-center rounded-2xl lg:size-13",
+                        toneOf(card.color),
+                      )}
+                    >
+                      <CheatSheetIcon name={card.icon} size={22} />
+                    </span>
+                    <span className="flex min-w-0 flex-1 flex-col gap-1">
+                      <b className="text-[15px] leading-snug wrap-break-word sm:text-base">{card.title}</b>
+                      <span className="line-clamp-2 text-[13px] leading-snug text-muted sm:text-sm">{card.subtitle}</span>
+                    </span>
+                    <span
+                      className="flex h-7 min-w-7 flex-none items-center justify-center rounded-full bg-bg px-2 text-xs font-extrabold text-ink tabular-nums"
+                      aria-label={t("cheatSheets.count", { count: card.itemCount })}
+                    >
+                      {card.itemCount}
+                    </span>
+                  </Link>
+                </li>
               ))}
-        </div>
+        </ul>
       )}
-    </div>
+    </PageContainer>
   );
 };

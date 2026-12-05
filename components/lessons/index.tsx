@@ -1,180 +1,165 @@
 "use client";
 
-import { useSearchParams } from "next/navigation";
-import { useState } from "react";
+import { useParams, useSearchParams } from "next/navigation";
 import { useTranslation } from "react-i18next";
-import { ArrowRightIcon, ChevronRightIcon, PlayIcon, XIcon } from "@/components/ui/icons";
+import { PageContainer } from "@/components/layout/page-header";
+import { PlayIcon } from "@/components/ui/icons";
 import { Link } from "@/components/ui/link";
+import { EmptyState, PlannedBadge, QueryError, Skeleton } from "@/components/ui/states";
 import { cn } from "@/lib/helpers";
+import type { Chapter } from "@/lib/lessons";
 import { ROUTES } from "@/lib/routes";
-import { usePaywallStore } from "@/store/paywall.store";
-import { type LessonState, useLessons } from "./use-lessons";
+import { useStartAttempt } from "@/request/mutation";
+import { useChapters } from "./use-lessons";
 
-// /lessons — chapda darslar (raqam, mavzular, progress, yopiqlarida "To'liq dostup uchun to'lash"),
-// o'ngda tanlangan darsning mavzulari. Mobilda mavzular tanlangan dars ostida ochiladi
+// Bob testi — dizayndagi "Shu mavzu bo'yicha 10 ta savol yeching"
+const CHAPTER_TEST_SIZE = 10;
+
+// /lessons va /lessons/<mavzu> — YHQ darslik (🕓 rejada). Chapda boblar ro'yxati, o'ngda tanlangan bob:
+// rasmiy matn hali yo'q (o'rnida "Rejada" holati, matn soxtalashtirilmaydi) va "Mavzu testi" (source: "topic", 10 ta).
+// Mobilda boblar tepada gorizontal ro'yxat
 export const Lessons = () => {
   const { t } = useTranslation();
-  const initial = Number(useSearchParams().get("lesson")) || 1;
-  const [selected, setSelected] = useState(initial);
-  const { lessons, isPending, isError, refetch } = useLessons();
-  const current = lessons.find((l) => l.number === selected) ?? lessons[0];
+  const { topic: slug } = useParams<{ topic?: string }>();
+  const lessonParam = Number(useSearchParams().get("lesson")) || 0;
+  const { chapters, isPending, isError, error, refetch } = useChapters();
+  const current =
+    chapters.find((c) => c.topic.slug === slug) ?? chapters.find((c) => c.number === lessonParam) ?? chapters[0];
+
+  const title = (
+    <span className="flex flex-wrap items-center gap-2">
+      <span className="text-base font-extrabold text-ink sm:text-lg">{t("lessonsPage.title")}</span>
+      <PlannedBadge />
+    </span>
+  );
+
+  if (isError) {
+    return (
+      <PageContainer>
+        {title}
+        <QueryError error={error} onRetry={() => refetch()} />
+      </PageContainer>
+    );
+  }
 
   return (
-    <div className="mx-auto flex max-w-300 flex-col gap-6 px-4 pt-8 pb-16 sm:px-6 lg:pt-10">
-      <div className="flex flex-col gap-1.5">
-        <h1 className="m-0 text-[32px] font-extrabold tracking-tight">{t("lessons.title")}</h1>
-        <p className="m-0 text-[15px] text-muted">{t("lessons.subtitle")}</p>
+    <PageContainer className="lg:flex-row lg:items-start">
+      {/* Kompyuter: chapda boblar kartasi */}
+      <aside
+        aria-label={t("lessonsPage.chapters")}
+        className="flex flex-col gap-3 rounded-3xl border border-line bg-white p-5 max-lg:hidden lg:sticky lg:top-10 lg:min-h-[calc(100dvh-5rem)] lg:w-64 lg:flex-none xl:w-75"
+      >
+        <h2 className="m-0 px-2">{title}</h2>
+        {isPending ? (
+          <div className="flex flex-col gap-3 px-2">
+            {Array.from({ length: 9 }, (_, i) => (
+              <Skeleton key={i} className="h-6" />
+            ))}
+          </div>
+        ) : (
+          <ChapterList chapters={chapters} current={current} />
+        )}
+      </aside>
+
+      {/* Mobil: sarlavha va gorizontal boblar */}
+      <div className="flex flex-col gap-3 lg:hidden">
+        {title}
+        {isPending ? <Skeleton className="h-11" /> : <ChapterChips chapters={chapters} current={current} />}
       </div>
 
-      {isError ? (
-        <div className="flex flex-col items-start gap-3">
-          <p className="m-0 text-muted">{t("lessons.loadError")}</p>
-          <button type="button" onClick={() => refetch()} className="h-11 rounded-xl bg-navy px-5 text-sm font-bold text-white">
-            {t("common.retry")}
-          </button>
-        </div>
-      ) : isPending ? (
-        <div className="flex flex-col gap-6 lg:flex-row">
-          <span className="h-130 animate-pulse rounded-[20px] bg-soft lg:w-105" />
-          <span className="h-100 flex-1 animate-pulse rounded-[20px] bg-soft" />
-        </div>
-      ) : (
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-start">
-          <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[20px] border border-line bg-white p-0 lg:w-105 lg:flex-none">
-            {lessons.map((lesson) => {
-              const active = lesson.number === current?.number;
-              return (
-                <li key={lesson.number} className="border-t border-line first:border-t-0">
-                  <LessonRow lesson={lesson} active={active} onSelect={() => setSelected(lesson.number)} />
-                  {/* Mobil: mavzular shu dars ostida */}
-                  {active && (
-                    <div className="border-t border-line bg-bg p-3 lg:hidden">
-                      <TopicList lesson={lesson} />
-                    </div>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
-
-          {current && (
-            <section className="hidden min-w-0 flex-1 flex-col gap-3 lg:flex">
-              <div className="flex flex-col gap-0.5">
-                <h2 className="m-0 text-xl font-extrabold">{t("lessons.lesson", { n: current.number })}</h2>
-                <span className="text-sm text-muted">
-                  {t("lessons.progress", { count: current.items.length, done: current.done })}
-                </span>
-              </div>
-              <TopicList lesson={current} />
-            </section>
-          )}
-        </div>
-      )}
-    </div>
+      <section className="flex min-w-0 flex-1 flex-col gap-5">
+        {isPending ? (
+          <>
+            <Skeleton className="h-12 w-2/3" />
+            <Skeleton className="h-40 rounded-3xl" />
+            <Skeleton className="h-28 rounded-3xl" />
+          </>
+        ) : !current ? (
+          <EmptyState icon="📖" title={t("lessonsPage.emptyTitle")} />
+        ) : (
+          <>
+            <h1 className="m-0 text-xl leading-tight font-extrabold tracking-tight wrap-break-word lg:text-2xl">{current.topic.name}</h1>
+            <div className="flex flex-col items-start gap-3 rounded-3xl border border-line bg-white p-4 sm:p-6">
+              <p className="m-0 text-sm leading-relaxed text-slate lg:text-[15px]">{t("lessonsPage.soonText")}</p>
+            </div>
+            <ChapterTest chapter={current} />
+          </>
+        )}
+      </section>
+    </PageContainer>
   );
 };
 
-// Dars qatori. Yopiq darsda matn ostida "To'liq dostup uchun to'lash →" (tugma ichida tugma bo'lmasligi uchun alohida)
-const LessonRow = ({ lesson, active, onSelect }: { lesson: LessonState; active: boolean; onSelect: () => void }) => {
+const ChapterList = ({ chapters, current }: { chapters: Chapter[]; current?: Chapter }) => (
+  <ol className="m-0 flex list-none flex-col gap-1 p-0">
+    {chapters.map((c) => {
+      const active = c.topic.id === current?.topic.id;
+      return (
+        <li key={c.topic.id}>
+          <Link
+            href={ROUTES.lesson(c.topic.slug)}
+            scroll={false}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "block rounded-xl px-3 py-2.5 text-sm leading-snug font-bold no-underline transition-colors",
+              active ? "bg-tint-yellow text-tint-yellow-fg" : "text-slate hover:bg-bg hover:text-ink",
+            )}
+          >
+            {c.number}. {c.topic.name}
+          </Link>
+        </li>
+      );
+    })}
+  </ol>
+);
+
+const ChapterChips = ({ chapters, current }: { chapters: Chapter[]; current?: Chapter }) => {
   const { t } = useTranslation();
-  const openPaywall = usePaywallStore((s) => s.openPaywall);
+  return (
+    <nav aria-label={t("lessonsPage.chapters")} className="-mx-4 overflow-x-auto px-4 pb-1 sm:-mx-6 sm:px-6">
+      <ol className="m-0 flex list-none gap-2 p-0">
+        {chapters.map((c) => {
+          const active = c.topic.id === current?.topic.id;
+          return (
+            <li key={c.topic.id} className="flex-none">
+              <Link
+                href={ROUTES.lesson(c.topic.slug)}
+                scroll={false}
+                aria-current={active ? "page" : undefined}
+                className={cn(
+                  "flex h-10 items-center rounded-2xl border px-3.5 text-[13px] font-bold whitespace-nowrap no-underline",
+                  active ? "border-accent bg-tint-yellow text-tint-yellow-fg" : "border-line bg-white text-slate",
+                )}
+              >
+                {c.number}. {c.topic.name}
+              </Link>
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+};
+
+// "Shu mavzu bo'yicha 10 ta savol yeching" + "Mavzu testi". Mehmonga — kirish taklifi (useStartAttempt o'zi)
+const ChapterTest = ({ chapter }: { chapter: Chapter }) => {
+  const { t } = useTranslation();
+  const { start, isPending } = useStartAttempt();
+  const count = Math.min(CHAPTER_TEST_SIZE, chapter.topic.questionCount);
+  if (count === 0) return null;
 
   return (
-    <div className={cn("flex flex-col transition-colors", active ? "bg-tint-blue" : "hover:bg-bg")}>
+    <div className="flex min-w-0 flex-col gap-3.5 rounded-3xl border border-line bg-white p-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 sm:py-5">
+      <p className="m-0 text-sm leading-snug font-bold text-ink lg:text-[15px]">{t("lessonsPage.testText", { count })}</p>
       <button
         type="button"
-        onClick={onSelect}
-        aria-pressed={active}
-        className={cn("flex w-full items-start gap-3.5 px-4 pt-3.5 text-left", lesson.locked ? "pb-1" : "pb-3.5")}
+        disabled={isPending}
+        onClick={() => start({ source: "topic", topicId: chapter.topic.id, mode: "practice", count })}
+        className="btn-hover flex h-11 flex-none items-center justify-center gap-2 rounded-2xl bg-navy px-5 text-sm font-extrabold text-white disabled:opacity-60"
       >
-        <span
-          className={cn(
-            "flex size-10 flex-none items-center justify-center rounded-xl text-[15px] font-extrabold",
-            active ? "bg-white text-navy-2" : "bg-bg text-slate",
-          )}
-        >
-          {lesson.number}
-        </span>
-        <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-          <span className="flex items-baseline justify-between gap-3">
-            <b className={cn("text-[15px]", lesson.locked && !active && "text-slate")}>
-              {t("lessons.lesson", { n: lesson.number })}
-            </b>
-            <span className="flex-none text-[13px] font-semibold text-muted">
-              {lesson.done} / {lesson.items.length}
-            </span>
-          </span>
-          <span className="truncate text-[13px] text-muted">{lesson.topics.map((x) => x.name).join(", ")}</span>
-        </span>
+        <PlayIcon size={16} />
+        {isPending ? t("common.starting") : t("lessonsPage.testButton")}
       </button>
-      {lesson.locked && (
-        <button
-          type="button"
-          onClick={() => openPaywall("videos")}
-          className="ml-17.5 flex w-fit items-center gap-1 pb-3.5 text-[13px] font-bold text-navy-2 hover:underline"
-        >
-          {t("lessons.unlock")}
-          <ArrowRightIcon size={13} />
-        </button>
-      )}
     </div>
-  );
-};
-
-// Darsning mavzulari: ochig'i — video dars sahifasiga, yopig'i — paywall oynasi
-const TopicList = ({ lesson }: { lesson: LessonState }) => {
-  const { t } = useTranslation();
-  const openPaywall = usePaywallStore((s) => s.openPaywall);
-
-  return (
-    <ul className="m-0 flex list-none flex-col overflow-hidden rounded-[20px] border border-line bg-white p-0">
-      {lesson.items.map(({ topic, open, done }) => {
-        const content = (
-          <>
-            <span
-              className={cn(
-                "flex size-8 flex-none items-center justify-center rounded-full border-[1.5px]",
-                open ? "border-navy-2 text-navy-2" : "border-pale text-subtle",
-              )}
-            >
-              {open ? <PlayIcon size={12} /> : <XIcon size={12} strokeWidth={2.6} />}
-            </span>
-            <span className="flex min-w-0 flex-1 flex-col gap-0.5">
-              <b className={cn("text-[15px] leading-snug", open ? "text-ink" : "font-semibold text-slate")}>{topic.name}</b>
-              <span className={cn("text-[13px]", open && done ? "font-semibold text-ok-text" : "text-muted")}>
-                {!open ? t("lessons.locked") : done ? t("lessons.done") : t("lessons.start")}
-              </span>
-            </span>
-            <ChevronRightIcon size={16} className={open ? "text-muted" : "text-pale"} />
-          </>
-        );
-        const className = "flex w-full items-center gap-3.5 px-4 py-3.5 text-left text-ink no-underline hover:bg-bg";
-        return (
-          <li key={topic.id} className="border-t border-line first:border-t-0">
-            {open ? (
-              <Link href={ROUTES.lesson(topic.slug)} className={className}>
-                {content}
-              </Link>
-            ) : (
-              <button type="button" onClick={() => openPaywall("videos")} className={className}>
-                {content}
-              </button>
-            )}
-          </li>
-        );
-      })}
-      {lesson.locked && (
-        <li className="border-t border-line">
-          <button
-            type="button"
-            onClick={() => openPaywall("videos")}
-            className="flex w-full items-center gap-1.5 px-4 py-3 text-left text-[13px] font-bold text-navy-2 hover:bg-bg"
-          >
-            {t("lessons.unlock")}
-            <ArrowRightIcon size={14} />
-          </button>
-        </li>
-      )}
-    </ul>
   );
 };

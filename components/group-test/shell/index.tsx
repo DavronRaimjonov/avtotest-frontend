@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslation } from "react-i18next";
-import { ChevronLeftIcon } from "@/components/ui/icons";
+import { ChevronLeftIcon, UsersIcon } from "@/components/ui/icons";
 import { Link } from "@/components/ui/link";
 import { cn } from "@/lib/helpers";
 import { ROUTES } from "@/lib/routes";
@@ -74,8 +74,9 @@ export const GroupMessage = ({ title, text, children }: MessageProps) => {
         {children}
         <Link
           href={ROUTES.groupTests}
-          className="flex h-12 items-center rounded-xl border-[1.5px] border-navy px-6 font-bold text-navy no-underline"
+          className="flex h-12 items-center justify-center gap-2 rounded-xl border-[1.5px] border-navy px-6 font-bold text-navy no-underline"
         >
+          <UsersIcon size={18} />
           {t("groupTest.mine.title")}
         </Link>
       </div>

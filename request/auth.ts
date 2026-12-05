@@ -8,14 +8,16 @@ import type {
   ResetPasswordBody,
   TelegramStart,
   TelegramStatus,
+  TelegramWebAppResponse,
   TestLang,
 } from "@/@types";
-import { API_URL } from "@/lib/constants";
+import { API_URL, REQUEST_TIMEOUT_MS } from "@/lib/constants";
 
 // Token kerak bo'lmagan auth endpointlari (interceptor'siz — refresh aylanib qolmasin).
 // Kirish faqat Telegram bot orqali yoki telefon + parol (email va Google olib tashlangan)
 export const authRequest = axios.create({
   baseURL: API_URL,
+  timeout: REQUEST_TIMEOUT_MS,
   headers: { "Content-Type": "application/json" },
 });
 
@@ -27,6 +29,10 @@ export const telegramStart = (lang: TestLang) => post<TelegramStart>("/telegram/
 // Har 2 soniyada. confirmed — tokenlar faqat bir marta, keyingi so'rov "used" beradi
 export const telegramStatus = (token: string) =>
   authRequest.get<TelegramStatus>(`/landing/auth/telegram/status/${token}`).then((r) => r.data);
+
+// Mini App: initData o'zgartirmasdan yuboriladi. 401 INVALID_TELEGRAM_DATA — buzilgan yoki 24 soatdan eski
+export const telegramWebApp = (initData: string, lang: TestLang) =>
+  post<TelegramWebAppResponse>("/telegram/webapp", { initData, lang });
 
 // Ro'yxatdan o'tishni yakunlash: status=password_required bo'lganda parol yaratiladi → tokenlar.
 // 404 — so'rov eskirgan (Telegram orqali qaytadan), 409 PASSWORD_ALREADY_SET

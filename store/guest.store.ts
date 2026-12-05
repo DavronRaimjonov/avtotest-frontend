@@ -1,7 +1,7 @@
 import { useEffect, useSyncExternalStore } from "react";
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { Attempt, GuestCheckResponse, GuestResult, GuestTest } from "@/@types";
+import type { Attempt, GuestCheckResponse, GuestResult, GuestTest, StartAttemptBody } from "@/@types";
 import { GUEST_ID, GUEST_STORAGE_KEY } from "@/lib/constants";
 
 // Mehmon testi: server hech narsa saqlamaydi, shuning uchun savollar, javoblar va taymer shu yerda.
@@ -22,6 +22,10 @@ interface GuestState {
   test: ActiveGuestTest | null;
   answers: Record<number, GuestAnswer>;
   result: GuestResult | null;
+  // Sessiya tugadi (400 INVALID_GUEST_TOKEN — 3 soatdan eski yoki eski sessiya): test tozalanadi,
+  // shu sozlamalar bilan yangi testni boshlash taklif qilinadi
+  expired: StartAttemptBody | null;
+  expire: () => void;
   begin: (test: GuestTest) => void;
   pick: (questionId: number, answerId: number) => void;
   unpick: (questionId: number) => void;
@@ -35,12 +39,20 @@ export const useGuestStore = create<GuestState>()(
       test: null,
       answers: {},
       result: null,
+      expired: null,
+      expire: () =>
+        set((s) => ({
+          test: null,
+          answers: {},
+          expired: s.test ? restartBody(s.test) : s.expired,
+        })),
       begin: (test) => {
         const now = Date.now();
         set({
           test: { ...test, startedAt: now, deadline: test.timeLimitSec ? now + test.timeLimitSec * 1000 : null },
           answers: {},
           result: null,
+          expired: null,
         });
       },
       pick: (questionId, answerId) => set((s) => ({ answers: { ...s.answers, [questionId]: { answerId } } })),
@@ -66,6 +78,15 @@ export const useGuestStore = create<GuestState>()(
     },
   ),
 );
+
+// Tugagan mehmon testini xuddi shu sozlamalar bilan qayta boshlash (variant — o'sha variant, qolganlari — o'sha hajm)
+const restartBody = (test: ActiveGuestTest): StartAttemptBody => ({
+  source: test.source,
+  mode: test.mode,
+  lang: test.lang,
+  ...(test.variant ? { variantId: test.variant.id } : { count: test.questionCount }),
+  ...(test.topicId != null && { topicId: test.topicId }),
+});
 
 // sessionStorage'dan o'qib bo'lingach true (serverda va birinchi renderda false)
 export const useGuestHydrated = () => {

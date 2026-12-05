@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
-import { createServerI18n, toLanguage } from "@/i18n";
+import { toLanguage } from "@/i18n";
+import { createServerI18n } from "@/i18n/server";
 
 // Metadata layout'da: bu segmentda faqat `lang` bor (generateStaticParams bilan oldindan ma'lum),
 // /lessons/[topic] dagi dinamik slug o'qilmaydi, shuning uchun sahifa prefetch'i bloklanmaydi

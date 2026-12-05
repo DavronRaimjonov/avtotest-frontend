@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next";
 import type { GroupResult, GroupTestState } from "@/@types";
 import { ResultReview } from "@/components/result/review";
 import { ScoreRing } from "@/components/result/summary";
-import { CheckIcon, ClockIcon, RetryIcon, XIcon } from "@/components/ui/icons";
+import { CheckIcon, ClockIcon, RetryIcon, UsersIcon, XIcon } from "@/components/ui/icons";
 import { Link } from "@/components/ui/link";
 import { cn, formatTime } from "@/lib/helpers";
 import { ROUTES } from "@/lib/routes";
@@ -56,15 +56,16 @@ export const GroupResultView = ({ state, result, connected = false }: Props) => 
           {finished && state.finishReason && (
             <span className="text-sm font-bold text-muted">{t(`groupTest.reason.${state.finishReason}`)}</span>
           )}
-          <h1 className="m-0 text-[28px] font-extrabold tracking-tight sm:text-[36px]">
+          <h1 className="m-0 text-2xl font-extrabold tracking-tight sm:text-[30px]">
             {result.passed ? t("result.passedTitle") : t("result.failedTitle")}
           </h1>
           <p className="m-0 leading-relaxed text-muted">{t("groupTest.result.passPercent", { pass: state.passPercent })}</p>
           <div className="flex flex-wrap gap-3 pt-1.5">
             <Link
               href={ROUTES.groupTests}
-              className="btn-hover flex h-13 items-center rounded-[14px] bg-accent px-6 font-extrabold text-navy no-underline"
+              className="btn-hover flex h-13 items-center justify-center gap-2 rounded-[14px] bg-navy px-6 font-extrabold text-white no-underline"
             >
+              <UsersIcon size={20} />
               {t("groupTest.mine.title")}
             </Link>
             {/* Xatolar "Xatolarim"ga test yakunlanganda yoziladi */}
@@ -87,7 +88,7 @@ export const GroupResultView = ({ state, result, connected = false }: Props) => 
         {stats.map((s) => (
           <div key={s.label} className="flex flex-col gap-1.5 rounded-[20px] border border-line bg-white px-5.5 py-5">
             <span className="text-[13px] font-bold text-muted">{s.label}</span>
-            <b className={cn("text-[28px]", s.tone)}>{s.value}</b>
+            <b className={cn("text-2xl", s.tone)}>{s.value}</b>
           </div>
         ))}
       </section>
