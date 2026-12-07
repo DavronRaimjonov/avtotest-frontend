@@ -26,7 +26,7 @@ const RULES = [
 ] as const;
 
 // "Parol o'ylab toping" (parol + takrorlash). Ikki holat:
-// - telegramPending bor — Telegram orqali ro'yxatdan o'tish: majburiy, "Keyinroq" yo'q → telegram/complete (tokenlar shu yerda)
+// - telegramPending bor — Telegram orqali ro'yxatdan o'tish: ixtiyoriy, "O'tkazib yuborish" → telegram/complete parolsiz (tokenlar shu yerda)
 // - yo'q — kirgan, lekin paroli yo'q eski akkaunt: set-password, "Keyinroq" bilan
 export const SetPasswordForm = () => {
   const { t } = useTranslation();
@@ -105,7 +105,16 @@ export const SetPasswordForm = () => {
         <SubmitButton pending={isPending} pendingText={t("common.sending")} icon={<CheckIcon size={20} />}>
           {t("loginUi.saveAndLogin")}
         </SubmitButton>
-        {!pending && (
+        {pending ? (
+          <button
+            type="button"
+            onClick={() => complete.mutate({ token: pending.token })}
+            disabled={isPending}
+            className="-mt-1 flex h-11 items-center justify-center gap-2 rounded-2xl text-[15px] font-bold text-muted hover:bg-white"
+          >
+            {t("loginUi.skipPassword")}
+          </button>
+        ) : (
           <button
             type="button"
             onClick={finishLogin}

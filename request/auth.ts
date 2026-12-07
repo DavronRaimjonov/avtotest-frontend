@@ -34,10 +34,10 @@ export const telegramStatus = (token: string) =>
 export const telegramWebApp = (initData: string, lang: TestLang) =>
   post<TelegramWebAppResponse>("/telegram/webapp", { initData, lang });
 
-// Ro'yxatdan o'tishni yakunlash: status=password_required bo'lganda parol yaratiladi → tokenlar.
+// Ro'yxatdan o'tishni yakunlash: status=password_required bo'lganda parol yaratiladi (ixtiyoriy) → tokenlar.
 // 404 — so'rov eskirgan (Telegram orqali qaytadan), 409 PASSWORD_ALREADY_SET
-export const telegramComplete = (token: string, password: string) =>
-  post<AuthResponse>("/telegram/complete", { token, password });
+export const telegramComplete = (token: string, password?: string) =>
+  post<AuthResponse>("/telegram/complete", password ? { token, password } : { token });
 
 // Telefon + parol. 401 PHONE_NOT_REGISTERED / PASSWORD_NOT_SET / INVALID_CREDENTIALS
 export const login = (body: LoginBody) => post<AuthResponse>("/login", body);

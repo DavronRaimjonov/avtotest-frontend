@@ -71,7 +71,8 @@ export const useTelegramCompleteMutation = () => {
   const queryClient = useQueryClient();
   return useMutation({
     mutationKey: ["auth", "telegram-complete"],
-    mutationFn: ({ token, password }: { token: string; password: string }) => telegramComplete(token, password),
+    // password yo'q — "O'tkazib yuborish": faqat Telegram bilan kirish
+    mutationFn: ({ token, password }: { token: string; password?: string }) => telegramComplete(token, password),
     onSuccess: (res) => completeAuth(queryClient, res),
     onError: (error) => {
       notifyApiError(error);

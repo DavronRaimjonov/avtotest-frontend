@@ -30,8 +30,8 @@ type Phase = "loading" | "pending" | "rejected" | "expired";
 const isTouch = () => typeof window !== "undefined" && window.matchMedia("(pointer: coarse)").matches;
 
 // Telegram orqali kirish (purpose="login") yoki profilga ulash ("link"). API-app.md 2.1.
-// start → ekranda 2 xonali raqam + bot havolasi / QR → har 2 soniyada status →
-// confirmed (tokenlar) / password_required ("Parol yarating" → telegram/complete) / linked
+// start → bot havolasi / QR (botda Start → raqam yuborish yoki "✅ Kirish") → har 2 soniyada status →
+// confirmed (tokenlar) / password_required ("Parol yarating" yoki o'tkazib yuborish → telegram/complete) / linked
 export const TelegramView = ({ purpose }: { purpose: "login" | "link" }) => {
   const { t } = useTranslation();
   const queryClient = useQueryClient();
@@ -151,23 +151,12 @@ export const TelegramView = ({ purpose }: { purpose: "login" | "link" }) => {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center gap-6">
-        <b
-          aria-label={t("loginUi.codeLabel", { code: req.code })}
-          className={cn(
-            "flex size-36 items-center justify-center rounded-3xl bg-navy text-5xl leading-none font-extrabold tracking-wider text-accent tabular-nums lg:size-52 lg:text-6xl",
-            failed && "opacity-40",
-          )}
-        >
-          {String(req.code).padStart(2, "0")}
-        </b>
-        {/* Kompyuterda QR (telefon kamerasi bilan), mobilda bot darhol ochiladi */}
-        {!touch && (
-          <span className={cn("rounded-3xl bg-white p-3", failed && "opacity-40")}>
-            <QRCodeSVG value={req.botUrl} size={176} marginSize={0} fgColor="#0e1a3a" title={t("auth.telegram.scanQr")} />
-          </span>
-        )}
-      </div>
+      {/* Kompyuterda QR (telefon kamerasi bilan), mobilda bot darhol ochiladi. Kod tanlash yo'q: botda Start → raqam yoki "✅ Kirish" */}
+      {!touch && (
+        <span className={cn("self-start rounded-3xl bg-white p-3", failed && "opacity-40")}>
+          <QRCodeSVG value={req.botUrl} size={176} marginSize={0} fgColor="#0e1a3a" title={t("auth.telegram.scanQr")} />
+        </span>
+      )}
 
       <p className="m-0 text-sm leading-relaxed text-muted lg:text-[15px]">{t("loginUi.qrHint")}</p>
 
