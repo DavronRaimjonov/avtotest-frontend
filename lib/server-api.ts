@@ -1,6 +1,6 @@
 import "server-only";
 import { cacheLife } from "next/cache";
-import type { CheatSheet, SignDetail, SignGroupDetail, TestLang } from "@/@types";
+import type { CheatSheet, CheatSheetCard, SignDetail, SignGroup, SignGroupDetail, TestLang } from "@/@types";
 import { API_URL } from "./constants";
 
 // Serverda (generateMetadata) tokensiz ommaviy ma'lumot. Natija keshlanadi (bir soat), xato keshlanmaydi —
@@ -25,6 +25,11 @@ export const fetchSignGroup = (slug: string, lang: TestLang) =>
 
 export const fetchCheatSheet = (slug: string, lang: TestLang) =>
   getPublic<CheatSheet>(`/landing/cheat-sheets/${encodeURIComponent(slug)}`, lang);
+
+// Ro'yxatlar: sahifalarni serverda to'ldirish (SEO) va sitemap uchun
+export const fetchSignGroups = (lang: TestLang) => getPublic<SignGroup[]>("/landing/signs/groups", lang);
+
+export const fetchCheatSheets = (lang: TestLang) => getPublic<CheatSheetCard[]>("/landing/cheat-sheets", lang);
 
 // Meta description uchun: qisqa, bir qatorli matn
 export const toDescription = (text: string | null | undefined, max = 160) => {

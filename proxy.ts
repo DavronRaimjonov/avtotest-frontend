@@ -28,7 +28,8 @@ export function proxy(request: NextRequest) {
   }
 }
 
-// Statik fayllar va metadata ikonkalari (apple-icon — kengaytmasiz) proxy'dan o'tmaydi
+// Statik fayllar, metadata ikonkalari (apple-icon — kengaytmasiz) va OG rasmlari (/uzb/opengraph-image/... —
+// /uzb redirect'iga tushmasin) proxy'dan o'tmaydi
 export const config = {
-  matcher: ["/((?!_next|api|.*/apple-icon|.*\\..*).*)"],
+  matcher: ["/((?!_next|api|.*/apple-icon|[^/]+/opengraph-image|.*\\..*).*)"],
 };

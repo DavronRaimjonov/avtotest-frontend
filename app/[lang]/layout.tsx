@@ -6,6 +6,7 @@ import { BRAND_NAME } from "@/components/layout/logo";
 import { LANGUAGES, LOCALE_CODES } from "@/i18n";
 import { createServerI18n, getI18nMessages } from "@/i18n/server";
 import { SITE_URL } from "@/lib/constants";
+import { ogBase } from "@/lib/seo";
 import ProviderApi from "@/provider";
 import "../globals.css";
 
@@ -39,6 +40,9 @@ export async function generateMetadata({
     title: { default: t("meta.title"), template: `%s · ${BRAND_NAME}` },
     applicationName: BRAND_NAME,
     description: t("meta.description"),
+    // Ijtimoiy tarmoqlar: sarlavha — sahifaning <title>, rasm — ./opengraph-image.tsx (har til uchun)
+    openGraph: ogBase(lang),
+    twitter: { card: "summary_large_image" },
     // canonical / hreflang bu yerda berilmaydi: har bir ochiq sahifa o'zinikini lib/seo pageAlternates bilan beradi
     // (layout'dagi qiymat barcha sahifalarga meros bo'lib, hammasini "/" ga bog'lab qo'yardi)
   };
