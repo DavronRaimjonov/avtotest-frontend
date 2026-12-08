@@ -5,13 +5,12 @@ type Haptic = "success" | "error" | "warning";
 
 export interface TelegramWebApp {
   initData: string;
-  colorScheme: "light" | "dark";
-  // Telegram mavzusi ranglari (#rrggbb). SDK ularni --tg-theme-* CSS o'zgaruvchilari sifatida ham qo'yadi
-  themeParams: { bg_color?: string; secondary_bg_color?: string; text_color?: string; button_color?: string };
   ready: () => void;
   expand: () => void;
   setHeaderColor: (color: string) => void;
   setBackgroundColor: (color: string) => void;
+  // Bot API 7.10+ (eski Telegram ilovalarida yo'q)
+  setBottomBarColor?: (color: string) => void;
   enableClosingConfirmation: () => void;
   disableClosingConfirmation: () => void;
   openLink: (url: string) => void;
@@ -87,19 +86,18 @@ export const tgOpenLink = (url: string) => {
   return true;
 };
 
-// Telegram mavzusi: qorong'i bo'lsa <html> ga .tg-dark (globals.css oxiridagi ranglar), sarlavha va fon moslanadi.
-// Mavzu o'zgarsa (themeChanged) qayta qo'llanadi. Qaytaradi — obunani bekor qilish funksiyasi
+// Mini App webdagi bilan bir xil — doim yorug' mavzu (Telegram qorong'i bo'lsa ham). Telegram'ning tepa paneli va fon
+// sayt foniga, pastki paneli (Bot API 7.10+) pastki menyu rangiga moslanadi. Telegram mavzu almashtirsa — qayta qo'yiladi.
+// Qaytaradi — obunani bekor qilish funksiyasi
 const LIGHT_BG = "#f5f7fb";
-const DARK_BG = "#0e1621";
+const BOTTOM_BAR_BG = "#ffffff";
 
 export const applyTelegramTheme = (app: TelegramWebApp) => {
   const apply = () => {
-    const dark = app.colorScheme === "dark";
-    document.documentElement.classList.toggle("tg-dark", dark);
-    document.documentElement.style.colorScheme = dark ? "dark" : "light";
-    const bg = dark ? (app.themeParams.secondary_bg_color ?? DARK_BG) : LIGHT_BG;
-    app.setHeaderColor(bg);
-    app.setBackgroundColor(bg);
+    document.documentElement.style.colorScheme = "light";
+    app.setHeaderColor(LIGHT_BG);
+    app.setBackgroundColor(LIGHT_BG);
+    app.setBottomBarColor?.(BOTTOM_BAR_BG);
   };
   apply();
   app.onEvent("themeChanged", apply);

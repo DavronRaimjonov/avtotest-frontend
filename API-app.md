@@ -192,8 +192,8 @@ Mini App'da `window.Telegram.WebApp.initData` bo'sh emas; oddiy brauzerda bo'sh 
 **Mini App ichida UI:**
 - Login oynasi, "Telegram orqali kirish", telefon + parol formasi, "Chiqish" — **ko'rsatilmaydi** (foydalanuvchi = Telegram akkaunti).
 - **O'quv markaz bo'limlari ko'rsatilmaydi** (faqat web'da bo'ladi).
-- Tema: `WebApp.colorScheme` (`light`/`dark`) va `WebApp.themeParams` (`bg_color`, `text_color`, `button_color` …) bo'yicha;
-  `WebApp.setHeaderColor` / `setBackgroundColor` sayt foniga moslab.
+- Tema: doim yorug' (webdagi bilan bir xil, Telegram qorong'i bo'lsa ham); `WebApp.setHeaderColor` / `setBackgroundColor`
+  sayt foniga, `setBottomBarColor` pastki menyu rangiga moslab.
 - Orqaga: ichki sahifalarda `WebApp.BackButton.show()` + `onClick(() => router.back())`, bosh sahifada `hide()`.
 - Test paytida yopib qo'ymaslik: `WebApp.enableClosingConfirmation()` (test tugagach `disableClosingConfirmation()`).
 - To'lov (Click/Payme `paymentUrl`): `WebApp.openLink(paymentUrl)` — tashqi brauzerda ochiladi; Mini App'ga qaytganda
