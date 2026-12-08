@@ -3,7 +3,7 @@ import type { AttemptSource, ExamMode, PlanFeature, TestLang, VariantSize } from
 // Backend manzili /api prefiksi bilan, masalan: http://localhost:4002/api
 export const API_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:4002/api";
 
-// Saytning ommaviy manzili (canonical, hreflang, sitemap, robots), masalan: https://uzprava.uz
+// Saytning ommaviy manzili (canonical, hreflang, sitemap, robots), masalan: https://uz-prava.uz
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL?.trim() || "http://localhost:3000").replace(/\/+$/, "");
 
 // Jamoaviy test socket.io manzili — API manzilining origin qismi (http://localhost:4002), namespace /group-tests

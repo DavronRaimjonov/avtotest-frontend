@@ -1,12 +1,12 @@
 # UzPrava app — API ulash qo'llanmasi
 
-**app.uzprava.uz** (o'quvchilar ilovasi, `avtotest-frontend`) uchun backend API. Ekranlar va qoidalar
+**app.uz-prava.uz** (o'quvchilar ilovasi, `avtotest-frontend`) uchun backend API. Ekranlar va qoidalar
 (dizayn logikasi) — `docs/DIZAYN-app-logika.md`. Admin panel API — `API-admin.md`.
 
 | | Lokal | Prod (keyin) |
 |---|---|---|
-| App | `http://app.localhost:3000` (yoki `localhost:3000`) | `https://app.uzprava.uz` |
-| API | `http://localhost:4002/api` | `https://api.uzprava.uz/api` |
+| App | `http://app.localhost:3000` (yoki `localhost:3000`) | `https://app.uz-prava.uz` |
+| API | `http://localhost:4002/api` | `https://api.uz-prava.uz/api` |
 | Swagger | `http://localhost:4002/api/docs/landing` | — |
 
 Frontend `.env.local`:
