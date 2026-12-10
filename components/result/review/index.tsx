@@ -7,6 +7,8 @@ import { useTranslation } from "react-i18next";
 import type { ResultData, ReviewItem } from "@/@types";
 import { MnemonicBlock } from "@/components/mnemonic";
 import { ChevronDownIcon, ManualIcon } from "@/components/ui/icons";
+import { ImageZoom, ZoomTrigger } from "@/components/ui/image-zoom";
+import { useImageZoom } from "@/hooks/useImageZoom";
 import { cn } from "@/lib/helpers";
 import { LockedPanel } from "../locked-panel";
 
@@ -158,6 +160,8 @@ const ReviewCard = ({ item, explanationsLocked }: { item: ReviewItem; explanatio
   const status = statusOf(item);
   const tone = badge[status];
   const showExplanation = !explanationsLocked && !!item.explanation;
+  const [zoomed, setZoomed] = useState(false);
+  const canZoom = useImageZoom();
 
   return (
     <li
@@ -177,10 +181,11 @@ const ReviewCard = ({ item, explanationsLocked }: { item: ReviewItem; explanatio
       <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-start sm:gap-4">
         <h3 className="m-0 min-w-0 flex-1 text-base leading-snug font-bold break-words text-ink lg:text-lg">{item.text}</h3>
         {item.imageUrl && (
-          <div className="relative aspect-4/3 w-full max-w-80 flex-none overflow-hidden rounded-2xl border border-line bg-img sm:w-40">
+          <ZoomTrigger enabled={canZoom} onZoom={() => setZoomed(true)} className="relative aspect-4/3 w-full max-w-80 flex-none overflow-hidden rounded-2xl border border-line bg-img sm:w-40">
             <Image src={item.imageUrl} alt="" fill unoptimized={!canOptimizeImage(item.imageUrl)} sizes="(min-width: 640px) 160px, 320px" className="object-contain" />
-          </div>
+          </ZoomTrigger>
         )}
+        {zoomed && item.imageUrl && <ImageZoom src={item.imageUrl} alt={item.text} onClose={() => setZoomed(false)} />}
       </div>
 
       <div className="flex flex-wrap gap-2 text-sm font-semibold">

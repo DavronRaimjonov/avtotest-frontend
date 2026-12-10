@@ -1,11 +1,11 @@
 "use client";
 
-import Image from "next/image";
-import { canOptimizeImage } from "@/lib/image";
-import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { AttemptQuestion, ExamMode } from "@/@types";
-import { BookmarkIcon, FlagIcon, InfoIcon, SearchIcon, WarningIcon, XIcon } from "@/components/ui/icons";
+import { BookmarkIcon, FlagIcon, InfoIcon, SearchIcon, WarningIcon } from "@/components/ui/icons";
+import { ImageZoom } from "@/components/ui/image-zoom";
+import { useImageZoom } from "@/hooks/useImageZoom";
 import { cn } from "@/lib/helpers";
 import { AnswerOption, type OptionState } from "../answer-option";
 import { QuestionImage } from "../question-image";
@@ -42,13 +42,20 @@ const pill =
 export const QuestionView = ({ question, index, total, mode, wrong, max, blind, saved, onPick, onBookmark, onReport }: Props) => {
   const { t } = useTranslation();
   const [zoomed, setZoomed] = useState(false);
+  const canZoom = useImageZoom();
   // Ikkala rejimda bir marta javob beriladi: natija darhol ko'rinadi, o'zgartirib bo'lmaydi
   const locked = question.myAnswerId !== null;
 
   return (
     <div className="mx-auto grid w-full max-w-350 min-w-0 flex-1 content-start gap-4 px-4 pt-4 pb-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-x-10 lg:gap-y-4 lg:px-6 lg:pt-8 xl:px-10">
       <div className={cn("lg:col-start-2 lg:row-start-1", !question.imageUrl && "max-lg:hidden")}>
-        <QuestionImage src={question.imageUrl} alt={question.text} noImage={t("test.noImage")} />
+        <QuestionImage
+          src={question.imageUrl}
+          alt={question.text}
+          noImage={t("test.noImage")}
+          zoomLabel={t("testUi.zoom")}
+          onZoom={canZoom ? () => setZoomed(true) : undefined}
+        />
       </div>
 
       <section className="flex min-w-0 flex-col gap-3 lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:gap-3.5">
@@ -88,7 +95,7 @@ export const QuestionView = ({ question, index, total, mode, wrong, max, blind, 
           <FlagIcon size={16} />
           {t("test.report")}
         </button>
-        {question.imageUrl && (
+        {canZoom && question.imageUrl && (
           <button type="button" onClick={() => setZoomed(true)} aria-haspopup="dialog" className={pill}>
             <SearchIcon size={16} />
             {t("testUi.zoom")}
@@ -96,7 +103,7 @@ export const QuestionView = ({ question, index, total, mode, wrong, max, blind, 
         )}
       </aside>
 
-      {question.imageUrl && (
+      {canZoom && question.imageUrl && (
         <button
           type="button"
           onClick={() => setZoomed(true)}
@@ -147,42 +154,5 @@ const ModeNotice = ({ mode, wrong, max }: { mode: ExamMode; wrong: number; max: 
           ? t("testUi.lastMistake", { n: wrong })
           : t("testUi.examRules", { max, next: max + 1 })}
     </p>
-  );
-};
-
-// Rasmni butun ekranda ko'rish
-const ImageZoom = ({ src, alt, onClose }: { src: string; alt: string; onClose: () => void }) => {
-  const { t } = useTranslation();
-  const closeRef = useRef<HTMLButtonElement>(null);
-
-  // Ota komponent har soniyada (taymer) qayta chiziladi — effekt faqat ochilganda bir marta ishlaydi
-  const onEscape = useEffectEvent((e: KeyboardEvent) => e.key === "Escape" && onClose());
-  useEffect(() => {
-    closeRef.current?.focus();
-    window.addEventListener("keydown", onEscape);
-    return () => window.removeEventListener("keydown", onEscape);
-  }, []);
-
-  return (
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label={t("testUi.zoom")}
-      onClick={onClose}
-      className="fixed inset-0 z-50 flex animate-fade-in items-center justify-center bg-navy/85 p-4 sm:p-10"
-    >
-      <button
-        ref={closeRef}
-        type="button"
-        onClick={onClose}
-        aria-label={t("common.close")}
-        className="absolute top-4 right-4 flex size-11 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25"
-      >
-        <XIcon size={20} />
-      </button>
-      <div className="relative h-full max-h-[80dvh] w-full max-w-300">
-        <Image src={src} alt={alt} fill unoptimized={!canOptimizeImage(src)} sizes="(min-width: 1200px) 1200px, 100vw" className="object-contain" />
-      </div>
-    </div>
   );
 };

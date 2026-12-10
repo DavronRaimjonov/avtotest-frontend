@@ -2,11 +2,14 @@
 
 import Image from "next/image";
 import { canOptimizeImage } from "@/lib/image";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { SavedQuestion } from "@/@types";
 import { LockedExplanation } from "@/components/billing/locked-explanation";
 import { MnemonicBlock } from "@/components/mnemonic";
 import { CheckIcon, XIcon } from "@/components/ui/icons";
+import { ImageZoom, ZoomTrigger } from "@/components/ui/image-zoom";
+import { useImageZoom } from "@/hooks/useImageZoom";
 import { useAccess } from "@/hooks/useAccess";
 import { cn } from "@/lib/helpers";
 
@@ -27,6 +30,8 @@ export const QuestionDetails = ({ item, id, myAnswerId, onRemove, removeLabel }:
   // Izohlar faqat tarif bilan: tarifsizga explanation null keladi — o'rnida qulf bloki
   const { has, isLoading } = useAccess();
   const explanationsLocked = !isLoading && !has("explanations");
+  const [zoomed, setZoomed] = useState(false);
+  const canZoom = useImageZoom();
 
   return (
     <div id={id} className="flex animate-fade-in flex-col gap-4 pt-4">
@@ -72,10 +77,11 @@ export const QuestionDetails = ({ item, id, myAnswerId, onRemove, removeLabel }:
         </ul>
 
         {item.imageUrl && (
-          <div className="relative aspect-4/3 w-full flex-none overflow-hidden rounded-2xl border border-line bg-img md:w-65">
+          <ZoomTrigger enabled={canZoom} onZoom={() => setZoomed(true)} className="relative aspect-4/3 w-full flex-none overflow-hidden rounded-2xl border border-line bg-img md:w-65">
             <Image src={item.imageUrl} alt={item.text} fill unoptimized={!canOptimizeImage(item.imageUrl)} sizes="(min-width: 768px) 260px, 100vw" className="object-contain" />
-          </div>
+          </ZoomTrigger>
         )}
+        {zoomed && item.imageUrl && <ImageZoom src={item.imageUrl} alt={item.text} onClose={() => setZoomed(false)} />}
       </div>
 
       {explanationsLocked ? (
