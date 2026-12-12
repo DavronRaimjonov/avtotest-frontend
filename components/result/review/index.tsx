@@ -10,6 +10,7 @@ import { ChevronDownIcon, ManualIcon } from "@/components/ui/icons";
 import { ImageZoom, ZoomTrigger } from "@/components/ui/image-zoom";
 import { useImageZoom } from "@/hooks/useImageZoom";
 import { cn } from "@/lib/helpers";
+import { BrandMark, BrandName } from "@/components/layout/logo";
 import { LockedPanel } from "../locked-panel";
 
 // Uzun testlarda (100/200) tahlil bo'lak-bo'lak ochiladi
@@ -185,6 +186,7 @@ const ReviewCard = ({ item, explanationsLocked }: { item: ReviewItem; explanatio
             <Image src={item.imageUrl} alt="" fill unoptimized={!canOptimizeImage(item.imageUrl)} sizes="(min-width: 640px) 160px, 320px" className="object-contain" />
           </ZoomTrigger>
         )}
+        {!item.imageUrl && <BrandTile label={t("test.noImage")} />}
         {zoomed && item.imageUrl && <ImageZoom src={item.imageUrl} alt={item.text} onClose={() => setZoomed(false)} />}
       </div>
 
@@ -328,3 +330,24 @@ const Legend = ({ className, label }: { className: string; label: string }) => (
     {label}
   </span>
 );
+
+// Rasmsiz savol: rasm o'rnida kichik brend kartasi (test ekranidagi BrandPlaceholder bilan bir xil uslub).
+// Mobilda ixcham chiziq, sm+ da rasm bilan bir xil 4:3 karta
+const BrandTile = ({ label }: { label: string }) => {
+  const { t } = useTranslation();
+  return (
+    <div
+      role="img"
+      aria-label={label}
+      className="flex w-full flex-none items-center gap-3 overflow-hidden rounded-2xl bg-navy px-4 py-3 text-white sm:aspect-4/3 sm:w-40 sm:flex-col sm:justify-center sm:gap-1.5 sm:px-3 sm:py-2 sm:text-center"
+    >
+      <BrandMark tone="dark" className="h-8 w-auto flex-none sm:h-9" />
+      <div className="flex min-w-0 flex-col gap-0.5 sm:items-center">
+        <BrandName tone="dark" className="text-base leading-tight sm:text-sm" />
+        <p className="m-0 text-xs leading-snug font-bold text-pale sm:text-[10px]">
+          {t("loginUi.heroStart")} <span className="text-accent">{t("loginUi.heroAccent")}</span> {t("loginUi.heroEnd")}
+        </p>
+      </div>
+    </div>
+  );
+};

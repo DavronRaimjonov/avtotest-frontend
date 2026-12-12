@@ -48,7 +48,7 @@ export const QuestionView = ({ question, index, total, mode, wrong, max, blind, 
 
   return (
     <div className="mx-auto grid w-full max-w-350 min-w-0 flex-1 content-start gap-4 px-4 pt-4 pb-8 lg:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] lg:gap-x-10 lg:gap-y-4 lg:px-6 lg:pt-8 xl:px-10">
-      <div className={cn("lg:col-start-2 lg:row-start-1", !question.imageUrl && "max-lg:hidden")}>
+      <div className="lg:col-start-2 lg:row-start-1">
         <QuestionImage
           src={question.imageUrl}
           alt={question.text}
