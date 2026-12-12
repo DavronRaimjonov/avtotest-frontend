@@ -25,6 +25,7 @@ import { useAuthStore } from "@/store/auth.store";
 import { useExamStore } from "@/store/exam.store";
 import { guestToAttempt, useGuestHydrated, useGuestStore } from "@/store/guest.store";
 import { FinishDialog } from "./finish-dialog";
+import { preloadQuestionImage } from "./question-image";
 import { QuestionSheet } from "./question-sheet";
 import { QuestionView } from "./question-view";
 import { ReportDialog } from "./report-dialog";
@@ -215,6 +216,12 @@ export const ActiveTest = ({
     setCurrent(i === -1 ? 0 : i, total);
   });
   useEffect(() => openFirst(), []);
+
+  // Keyingi 2 ta savol rasmi fonda yuklanadi — "Keyingi" bosilganda rasm kutilmaydi
+  const position = Math.min(current, total - 1);
+  useEffect(() => {
+    for (const q of attempt.questions.slice(position + 1, position + 3)) preloadQuestionImage(q.imageUrl);
+  }, [attempt.questions, position]);
 
   // Mini App: test paytida Telegram oynasi tasodifan yopilmasin (test tugab sahifa almashganda o'chadi)
   useEffect(() => {

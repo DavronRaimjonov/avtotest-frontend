@@ -140,11 +140,33 @@ export const useAnswerMutation = (attemptId: string) => {
       const seq = ++sequenceOf(attemptId).issued;
       await queryClient.cancelQueries({ queryKey: key });
       const prev = queryClient.getQueryData<Attempt>(key);
-      if (prev) queryClient.setQueryData(key, patchAttempt(prev, questionId, { myAnswerId: answerId }));
-      return { seq };
+      // Mashq: to'g'ri javob oldindan ma'lum (answerKey) — natija va hisoblagich darhol, server javobi keyin tasdiqlaydi
+      const answerKey = prev?.questions.find((q) => q.id === questionId)?.answerKey;
+      const instant = answerKey !== undefined;
+      if (prev) {
+        const patched = patchAttempt(
+          prev,
+          questionId,
+          instant
+            ? { myAnswerId: answerId, isCorrect: answerId === answerKey, correctAnswerId: answerKey }
+            : { myAnswerId: answerId },
+        );
+        queryClient.setQueryData(
+          key,
+          instant
+            ? {
+                ...patched,
+                correctCount: (prev.correctCount ?? 0) + (answerId === answerKey ? 1 : 0),
+                wrongCount: (prev.wrongCount ?? 0) + (answerId === answerKey ? 0 : 1),
+              }
+            : patched,
+        );
+      }
+      if (instant) tgHaptic(answerId === answerKey ? "success" : "error");
+      return { seq, instant };
     },
     onSuccess: (res, { questionId }, ctx) => {
-      tgHaptic(res.isCorrect ? "success" : "error");
+      if (!ctx.instant) tgHaptic(res.isCorrect ? "success" : "error");
       // Xato -> "Xatolarim" ga qo'shiladi, to'g'ri javob -> chiqadi (backend): ro'yxat eskirdi
       queryClient.invalidateQueries({ queryKey: QUERY_KEYS.mistakeLists, refetchType: "none" });
       const sequence = sequenceOf(attemptId);
@@ -180,11 +202,15 @@ export const useAnswerMutation = (attemptId: string) => {
       }
     },
     // Faqat shu savolning tanlovi bekor qilinadi (butun oldingi holat emas — parallel javoblar yo'qolmasin)
-    onError: (error, { questionId }) => {
-      queryClient.setQueryData<Attempt>(key, (a) => a && patchAttempt(a, questionId, { myAnswerId: null }));
+    onError: (error, { questionId }, ctx) => {
+      queryClient.setQueryData<Attempt>(
+        key,
+        (a) => a && patchAttempt(a, questionId, { myAnswerId: null, isCorrect: null, correctAnswerId: undefined }),
+      );
       const code = getErrorCode(error);
-      // Test yakunlangan / vaqt tugagan yoki boshqa qurilmada javob berilgan — holat serverdan qayta olinadi
-      if (code === "ATTEMPT_FINISHED" || code === "ALREADY_ANSWERED") {
+      // Test yakunlangan / vaqt tugagan yoki boshqa qurilmada javob berilgan — holat serverdan qayta olinadi.
+      // Darhol ko'rsatilgan (mashq) javobda hisoblagichlar ham oldindan o'zgargan — ular ham serverdan
+      if (ctx?.instant || code === "ATTEMPT_FINISHED" || code === "ALREADY_ANSWERED") {
         queryClient.invalidateQueries({ queryKey: key, exact: true });
       }
       notifyApiError(error);
@@ -259,9 +285,18 @@ export const useGuestCheckMutation = (onLimit: () => void) =>
   useMutation({
     mutationKey: ["guest", "check"],
     mutationFn: (body: AnswerBody) => checkGuestAnswer({ ...body, guestToken: guestToken(), lang: currentLang() }),
-    onMutate: ({ questionId, answerId }) => useGuestStore.getState().pick(questionId, answerId),
-    onSuccess: (check, { questionId }) => {
-      tgHaptic(check.isCorrect ? "success" : "error");
+    onMutate: ({ questionId, answerId }) => {
+      const store = useGuestStore.getState();
+      store.pick(questionId, answerId);
+      // Mashq: natija darhol (answerKey), server javobi keyin xuddi shu natijani yozadi
+      const answerKey = store.test?.questions.find((q) => q.id === questionId)?.answerKey;
+      if (answerKey === undefined) return { instant: false };
+      store.reveal(questionId, { isCorrect: answerId === answerKey, correctAnswerId: answerKey, explanation: null });
+      tgHaptic(answerId === answerKey ? "success" : "error");
+      return { instant: true };
+    },
+    onSuccess: (check, { questionId }, ctx) => {
+      if (!ctx?.instant) tgHaptic(check.isCorrect ? "success" : "error");
       const store = useGuestStore.getState();
       store.reveal(questionId, check);
       const { test, answers } = useGuestStore.getState();

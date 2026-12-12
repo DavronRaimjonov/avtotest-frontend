@@ -301,6 +301,9 @@ export interface AttemptQuestion {
   isCorrect: boolean | null;
   correctAnswerId?: number;
   explanation?: string | null;
+  // Faqat mashq rejimida, javob berilmagan savolda: to'g'ri javob id'si oldindan keladi —
+  // natija server javobini kutmasdan darhol ko'rsatiladi (javob baribir serverga yuboriladi)
+  answerKey?: number;
 }
 
 // Test holati, natija va tarix uchun umumiy maydonlar
@@ -401,7 +404,7 @@ export type ResultData = Omit<
 // /guest/tests da mistakes va bookmarks yo'q
 export type GuestSource = Exclude<AttemptSource, "mistakes" | "bookmarks" | "review" | "group">;
 
-export type GuestQuestion = Pick<AttemptQuestion, "number" | "id" | "text" | "imageUrl" | "topic" | "answers">;
+export type GuestQuestion = Pick<AttemptQuestion, "number" | "id" | "text" | "imageUrl" | "topic" | "answers" | "answerKey">;
 
 export interface GuestTest {
   guest: true;

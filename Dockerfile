@@ -36,6 +36,9 @@ RUN addgroup -S nodejs -g 1001 && adduser -S nextjs -u 1001 -G nodejs
 COPY --from=builder --chown=nextjs:nodejs /app/public ./public
 COPY --from=builder --chown=nextjs:nodejs /app/.next/standalone ./
 COPY --from=builder --chown=nextjs:nodejs /app/.next/static ./.next/static
+# next/image kichraytirgan rasmlar keshi (.next/cache/images). docker-compose.prod.yml bu yerga volume ulaydi —
+# yangi volume shu papkaning egasini (nextjs) oladi, aks holda root bo'lib qoladi va kesh yozilmaydi
+RUN mkdir -p .next/cache && chown nextjs:nodejs .next/cache
 USER nextjs
 EXPOSE 3000
 CMD ["node", "server.js"]
